@@ -1,0 +1,21 @@
+# waveguides-3d-bic-bounds v1.0.0 canonical certified claims
+# All CR bounds are guaranteed lower bounds on lambda_{exp_neg+1} / pi^2 (uniform Kuhn CR, L=0.5)
+cr	2d_pp_cnt	1	1.256323
+cr	2d_mp_cnt	0	1.112100
+cr	2d_mm_cnt	1	4.297163
+cr	3d_ppp_cnt	1	2.206719
+cr	3d_mpp_cnt	0	2.031159
+cr	3d_pmm_cnt	1	5.095134
+cr	3d_mmm_cnt	1	8.058761
+cr	2d_pp_lb1	0	0.546780
+cr	2d_mm_lb1	0	3.384898
+cr	3d_ppp_lb1	0	1.098162
+cr	3d_pmm_lb1	0	4.093978
+cr	3d_mmm_lb1	0	5.833582
+# All two-sided enclosures are certified independently by Verifier A (FE_UPWARD C++20) and Verifier B (169-bit flint.arb/acb)
+enc	2d_a1	0.659606362	0.659606378	6.5100538	6.5100541
+enc	2d_b2	3.716481571	3.716481718	36.6802028	36.6802044
+enc	3d_a1g	1.2801789	1.2801833	12.634859	12.634903
+enc	3d_t2g	4.575072	4.575266	45.15415	45.15607
+enc	3d_a2u	6.861057	6.861243	67.71592	67.71776
+lbend	2d_lbend	0.929120392	0.929120430	9.1700507	9.1700511

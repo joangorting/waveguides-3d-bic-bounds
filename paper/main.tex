@@ -1,0 +1,359 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=19mm,top=17mm,bottom=18mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,microtype,hyperref}
+\definecolor{ink}{RGB}{22,43,61}
+\definecolor{sea}{RGB}{0,100,103}
+\definecolor{brick}{RGB}{160,61,24}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdfauthor={Anders Houlberg},
+pdftitle={Guaranteed spectral enclosures and embedded BICs for 2D and 3D crossed quantum waveguides}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\abovedisplayskip}{3.5pt}
+\setlength{\belowdisplayskip}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\emergencystretch=1.5em
+\newcommand{\head}[1]{{\sffamily\small\bfseries\color{sea}AINDERS MATH LAB\quad / \quad SPECTRAL PDE\hfill #1}\par
+{\color{ink}\hrule height .9pt}\vspace{8pt}}
+\newcommand{\sheet}[2]{\clearpage\head{#1}{\raggedright\Large\bfseries\color{ink}#2\par}\vspace{2pt}}
+\newcommand{\subt}[1]{\par\smallskip{\normalsize\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\dv}{\operatorname{div}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\Om}{\Omega}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\newcommand{\bib}[2]{\par\hangindent=24pt\makebox[24pt][l]{\color{sea}\bfseries[#1]}#2\par}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.5em,itemsep=2pt,topsep=2pt}
+\raggedbottom
+\begin{document}
+\head{30 DECEMBER 2026 \quad / \quad 1.0.0}
+{\raggedright\LARGE\bfseries\color{ink}Guaranteed spectral enclosures and embedded BICs\\[2pt]
+for 2D and 3D crossed quantum waveguides\par}
+{\large\color{sea}Zero-truncation exact-tail $H(\dv)$ bounds and complete reflection-sector counts\par}
+\medskip
+\textbf{Anders Houlberg}\quad Ainders Math Lab, Copenhagen\\
+\href{https://orcid.org/0009-0001-5943-3957}{ORCID 0009-0001-5943-3957}\qquad
+\href{mailto:anders@ainders.dk}{anders@ainders.dk}
+
+\subt{Abstract}
+We establish guaranteed two-sided eigenvalue enclosures and exact reflection-sector eigenvalue counts below each sector's essential-spectrum threshold for the Dirichlet Laplacian $-\Delta$ on the unbounded planar cross $\Om_{2D}$ and three-dimensional spatial cross $\Om_{3D}$ of unit arm width. Exact-integer Crouzeix--Raviart (CR) discretization on Neumann-truncated Kuhn grids, verified by hardware outward-rounded (\texttt{FE\_UPWARD}) sparse interval $LDL^\top$ inertia certification and self-contained simplex interpolation constants, fixes the exact count below threshold across every reflection sector of $D_4$ and $O_h$ (accounting for all ten irreducible representations of $O_h$). For every discrete ground state and symmetry-protected bound state in the continuum (BIC) below its reflection-sector threshold, we eliminate domain truncation error completely by gluing analytic $C^1$ evanescent Hermite lifts with exact-divergence $H(\dv)$ flux lifts to fourth-order conforming Lagrange and Raviart--Thomas fields on Apel--Nicaise graded meshes. Combined with Kato--Temple / Lehmann--Goerisch spectral bounds, non-circular CR rough lower bounds, and telescoping Bernstein-ellipse complex-interval quadrature remainders, two independent verifiers---a standalone C++20 \texttt{FE\_UPWARD} engine and a 169-bit \texttt{flint.arb}/\texttt{acb} exact-simplex-Gram engine---certify enclosures with 7 guaranteed significant digits in 2D (relative width $2.43\times 10^{-8}$ to $4.09\times 10^{-8}$, including the classical unit-width L-bend via exact $4\times$ scaling) and $3.4\times 10^{-6}$ to $4.2\times 10^{-5}$ relative widths in 3D, refining prior non-rigorous finite-element estimates by $2.1\%$--$3.3\%$ and proving, to our knowledge, the first rigorous existence, uniqueness-below-$8\pi^2$, and two-sided enclosure for the $A_{2u}$ embedded BIC singlet.
+
+\subt{Theorem 1 \quad Main certified enclosures and sector counts}
+Let $\Om_{dD} = \bigcup_{j=1}^d \{x\in\RR^d : |x_k| < 1/2\ \forall k\ne j\}$ for $d\in\{2,3\}$ carry the Dirichlet Laplacian $-\Delta$ on $H^1_0(\Om_{dD})$. For each reflection-parity sector $\varepsilon\in\{\pm 1\}^d$ with reflection-sector essential-spectrum threshold $\Lambda_\dagger(\varepsilon)$, the exact eigenvalue count below $\Lambda_\dagger(\varepsilon)$ and the outward-rounded two-sided enclosures are certified as follows (counts apply strictly below each reflection sector's own threshold $\Lambda_\dagger(\varepsilon)$; no claim is made above $\Lambda_\dagger(\varepsilon)$).
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llllrr@{}}
+\toprule
+Mode & Sector / Irrep & Threshold $\Lambda_\dagger$ & Certified $\lambda_1/\pi^2$ & Certified $\lambda_1$ & Rel.\ width\\
+\midrule
+2D ground & \texttt{++} / $A_1$ & $\pi^2$ & $[0.659606362,\; 0.659606378]$ & $[6.5100538,\; 6.5100541]$ & $2.43\times 10^{-8}$\\
+2D BIC & \texttt{--} / $B_2$ & $4\pi^2$ & $[3.716481571,\; 3.716481718]$ & $[36.6802028,\; 36.6802044]$ & $3.96\times 10^{-8}$\\
+2D L-bend & $B_2/4$ (width $1$) & $\pi^2$ & $[0.929120392,\; 0.929120430]$ & $[9.1700507,\; 9.1700511]$ & $4.09\times 10^{-8}$\\
+3D ground & \texttt{+++} / $A_{1g}$ & $2\pi^2$ & $[1.2801789,\; 1.2801833]$ & $[12.634859,\; 12.634903]$ & $3.44\times 10^{-6}$\\
+3D BIC ($\times 3$) & \texttt{+--} / $T_{2g}$ & $5\pi^2$ & $[4.575072,\; 4.575266]$ & $[45.15415,\; 45.15607]$ & $4.24\times 10^{-5}$\\
+3D BIC ($\times 1$) & \texttt{---} / $A_{2u}$ & $8\pi^2$ & $[6.861057,\; 6.861243]$ & $[67.71592,\; 67.71776]$ & $2.71\times 10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Within each reflection sector $\mathcal{H}_\varepsilon$, the exact multiplicity below its own threshold $\Lambda_\dagger(\varepsilon)$ is certified as follows: in 2D, $\#(\texttt{++})=1$ ($A_1$: $1$, $B_1$: $0$), $\#(\texttt{-+})=0$ ($E$: $0$), $\#(\texttt{--})=1$ ($B_2$: $1$, $A_2$: $0$); in 3D, $\#(\texttt{+++})=1$ ($A_{1g}$: $1$, $A_{2g}$: $0$, $E_g$: $0$ below $2\pi^2$), $\#(\texttt{-++})=0$ ($T_{1u}$: $0$, $T_{2u}$: $0$ below $2\pi^2$), $\#(\texttt{+--})=1$ per sector ($T_{2g}$: exact multiplicity $3$ across the orbit \texttt{+--}, \texttt{-+-}, \texttt{--+}, $T_{1g}$: $0$ below $5\pi^2$), and $\#(\texttt{---})=1$ ($A_{2u}$: $1$, $A_{1u}$: $0$, $E_u$: $0$ below $8\pi^2$). For the full operator $-\Delta$, each embedded BIC therefore has \emph{at least} the displayed multiplicity; accidental coincidences in sectors whose thresholds lie below the BIC energy are not excluded.
+
+\subt{Author and AI-Use Disclosure}
+Anders Houlberg is the sole author and research lead. AI tools assisted with witness generation, mathematical analysis, implementation, testing and drafting. The author takes responsibility for all claims. Two independent numerical verifiers and three independent Lean proof kernels (four checker invocations) check distinct parts of the argument; Section 09 specifies the exact verification boundary and what remains subject to human mathematical review.
+
+\sheet{02 \quad / \quad GEOMETRY \& SYMMETRY}{Domains, $D_4$/$O_h$ decomposition and essential thresholds}
+\subt{Unbounded cruciform waveguides}
+Consider the infinite symmetric planar cross and three-dimensional spatial cross of unit arm width,
+\[
+ \Om_{2D} = \big\{|x_1|<1/2\big\} \cup \big\{|x_2|<1/2\big\} \subset \RR^2,
+ \qquad
+ \Om_{3D} = \bigcup_{j=1}^3 \big\{x\in\RR^3 : |x_k|<1/2\ \forall k\ne j\big\} \subset \RR^3,
+\]
+with self-adjoint Dirichlet Laplacian $A = -\Delta$ (operator domain $\{u\in H^1_0(\Om_{dD}) : -\Delta u \in L^2(\Om_{dD})\}$) defined via the closed quadratic form $a(u,v) = \int_{\Om_{dD}}\nabla u\cdot\nabla v\,dx$ on the form domain $H^1_0(\Om_{dD})$. Because $\Om_{dD}$ contains semi-infinite cylindrical arms of cross-section $(-1/2,1/2)^{d-1}$, the essential spectrum of $A$ on the full space is $\sigma_{\mathrm{ess}}(A) = [(d-1)\pi^2,\infty)$ [5--8]. Non-convex re-entrant corners ($3\pi/2$ in 2D) and twelve re-entrant edges ($3\pi/2$ dihedral angle in 3D, meeting at eight corner vertices) induce leading singular behaviour $u \sim r^{2/3}$ near edges, so eigenfunctions fail to belong to $H^2(\Om_{dD})$.
+
+\subt{Reflection-sector decomposition of $D_4$ and $O_h$}
+The symmetry group of $\Om_{2D}$ is the dihedral group $D_4$ of order $8$, and the symmetry group of $\Om_{3D}$ is the full octahedral group $O_h \cong S_3 \ltimes (\ZZ/2\ZZ)^3$ of order $48$. Restricting to the abelian reflection subgroup $R_d = \{\sigma_1^{b_1}\cdots\sigma_d^{b_d}\} \cong (\ZZ/2\ZZ)^d$ decomposes $L^2(\Om_{dD})$ orthogonally into $2^d$ reflection-parity sectors $\mathcal{H}_\varepsilon$ ($\varepsilon\in\{\pm 1\}^d$), where $\varepsilon_j = +$ imposes homogeneous Neumann boundary conditions on $\{x_j = 0\}$ and $\varepsilon_j = -$ imposes homogeneous Dirichlet boundary conditions on $\{x_j = 0\}$ in the positive orthant $\Om_{dD}^+ = \Om_{dD}\cap (0,\infty)^d$.
+
+On each semi-infinite arm along axis $x_j$, the transverse cross-section $(-1/2,1/2)^{d-1}$ carries 1D Dirichlet eigenfunctions $\cos((2m-1)\pi t)$ (even, eigenvalue $(2m-1)^2\pi^2$) and $\sin(2m\pi t)$ (odd, eigenvalue $(2m)^2\pi^2$) for $m\ge 1$. Consequently, each reflection sector $\mathcal{H}_\varepsilon$ has exact essential-spectrum threshold
+\[
+ \Lambda_\dagger(\varepsilon) = \min_{1\le j\le d} \sum_{k\ne j} \omega_0(\varepsilon_k)^2,
+ \qquad
+ \omega_0(+) = \pi,\quad \omega_0(-) = 2\pi.
+\]
+The table below records how the reflection sectors partition all five irreducible representations of $D_4$ ($1^2+1^2+2^2+1^2+1^2=8$) and all ten irreducible representations of $O_h$ ($1^2+1^2+2^2+3^2+3^2+1^2+1^2+2^2+3^2+3^2=48$).
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcclcl@{}}
+\toprule
+Group & Orbit of sectors & Orbit size & Irreps carried & $\Lambda_\dagger(\varepsilon)$ & Wedge symmetry selecting mode\\
+\midrule
+$D_4$ & \texttt{++} & 1 & $A_1(1)\oplus B_1(1)$ & $\pi^2$ & $0<x_1<x_2$, Neumann on $x_1=x_2$ ($A_1$)\\
+$D_4$ & \texttt{-+}, \texttt{+-} & 2 & $E(2)$ & $\pi^2$ & No mode below $\pi^2$\\
+$D_4$ & \texttt{--} & 1 & $B_2(1)\oplus A_2(1)$ & $4\pi^2$ & $0<x_1<x_2$, Neumann on $x_1=x_2$ ($B_2$)\\
+\midrule
+$O_h$ & \texttt{+++} & 1 & $A_{1g}(1)\oplus A_{2g}(1)\oplus E_g(2)$ & $2\pi^2$ & $0<x_1<x_2<x_3$, Neumann ($A_{1g}$)\\
+$O_h$ & \texttt{-++}, \texttt{+-+}, \texttt{++-} & 3 & $T_{1u}(3)\oplus T_{2u}(3)$ & $2\pi^2$ & No mode below $2\pi^2$\\
+$O_h$ & \texttt{+--}, \texttt{-+-}, \texttt{--+} & 3 & $T_{2g}(3)\oplus T_{1g}(3)$ & $5\pi^2$ & $0<x_2<x_3$, Neumann on $x_2=x_3$ ($T_{2g}$)\\
+$O_h$ & \texttt{---} & 1 & $A_{2u}(1)\oplus A_{1u}(1)\oplus E_u(2)$ & $8\pi^2$ & $0<x_1<x_2<x_3$, Neumann ($A_{2u}$)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Two exact structural consequences follow analytically within these reflection sectors (their finite combinatorial and scaled-endpoint arithmetic steps are checked in \texttt{lean/Waveguides.lean}: \texttt{t2g\_cyclic\_multiplicity\_3} checks the cyclic Boolean shift on the three sector triples, and \texttt{cert\_enclosures\_2d} checks the integer-scaled $4\times$ L-bend endpoint bracketing):
+\begin{enumerate}
+\item \textbf{Sector-restricted multiplicity $3$ for $T_{2g}$:} The cyclic coordinate shift $C_3(x_1,x_2,x_3) = (x_2,x_3,x_1)\in O_h$ has order $3$ and permutes the three distinct orthogonal sectors \texttt{+--}, \texttt{-+-}, \texttt{--+} transitively. Because the \texttt{+--} sector has exact multiplicity $1$ below $5\pi^2$ and our $1/2$-wedge ($0<x_2<x_3$, Neumann on $x_2=x_3$, matching $x_2 x_3$ rather than the antisymmetric $T_{1g}$ partner $x_2 x_3(x_2^2-x_3^2)$) encloses an eigenvalue strictly below $5\pi^2$, this embedded BIC has exact multiplicity $3$ across the two-minus reflection orbit inside $\sigma_{\mathrm{ess}}(-\Delta)=[2\pi^2,\infty)$ (giving the full operator at least a $3$-dimensional eigenspace; accidental coincidence in \texttt{+++} or \texttt{-++} above $2\pi^2$ is not ruled out).
+\item \textbf{Exact $4\times$ L-bend identity for 2D $B_2$:} In the \texttt{--} sector of $\Om_{2D}$, homogeneous Dirichlet conditions hold on $\{x_1=0\}$ and $\{x_2=0\}$. Restricting to the first quadrant yields an L-shaped waveguide of arm width $1/2$ with pure Dirichlet walls; dilating by a factor of $2$ produces the classical unit-width L-shaped waveguide $\Om_{L\text{-bend}}$ [6,8], so $\lambda_1(\Om_{2D},B_2) = 4\lambda_1(\Om_{L\text{-bend}})$ identically (with exact multiplicity $1$ in \texttt{--} below $4\pi^2$).
+\end{enumerate}
+\textbf{Scope caveat:} Individual irreps antisymmetric under transverse coordinate swaps within an arm ($A_{2g}, T_{2u}, A_{1u}$ in 3D) have higher individual thresholds than the enclosing reflection sector (whereas in \texttt{+--}, $x_2\leftrightarrow x_3$ exchanges arms 2 and 3, so $T_{1g}$ shares the sector threshold $5\pi^2$); our certified counts govern every eigenvalue strictly below the reflection-sector threshold $\Lambda_\dagger(\varepsilon)$ above and make no claim above $\Lambda_\dagger(\varepsilon)$.
+
+\sheet{03 \quad / \quad SECTOR COUNTS}{Dirichlet--Neumann bracketing and exact-integer CR bounds}
+\subt{Truncated Neumann bracketing on $\Om^+_R$}
+Fix a cut length $L = 1/2$ so $R = 1/2 + L = 1$, and partition the positive orthant $\Om_{dD}^+$ along the artificial cut faces $\Gamma_{\mathrm{cut}} = \bigcup_{j=1}^d (\Om_{dD}^+ \cap \{x_j = R\})$ into the bounded core-plus-stub domain $\Om^+_R = \Om_{dD}^+\cap (0,R)^d$ and $d$ semi-infinite arms $L_{j,R}^+ = \{x\in\Om_{dD}^+ : x_j > R\}$. Dropping continuity across $\Gamma_{\mathrm{cut}}$ enlarges the form domain and yields the operator inequality
+\[
+ A_\varepsilon(\Om_{dD}^+) \ \ge\ A^N_\varepsilon(\Om^+_R) \ \oplus\ \bigoplus_{j=1}^d A^N_\varepsilon(L_{j,R}^+),
+\]
+where $\Gamma_{\mathrm{cut}}$ carries Neumann conditions. Separating variables on each arm yields $\inf \sigma(A^N_\varepsilon(L_{j,R}^+)) \ge \Lambda_\dagger(\varepsilon)$, so min-max gives
+\[
+ \lambda_k(\Om_{dD}^+,\varepsilon) \ \ge\ \min\big(\mu_k^N(\Om^+_R,\varepsilon),\; \Lambda_\dagger(\varepsilon)\big).
+\]
+Consequently, certifying $\mu_{m+1}^N(\Om^+_R,\varepsilon) > \Lambda_\dagger(\varepsilon)$ proves rigorously that sector $\varepsilon$ has at most $m$ eigenvalues below $\Lambda_\dagger(\varepsilon)$. Similarly, certifying $\mu_1^N(\Om^+_R,\varepsilon) > \lambda_{\mathrm{rough}}$ provides a non-circular lower bound $\lambda_1(\Om_{dD}^+,\varepsilon) \ge \lambda_{\mathrm{rough}}$ used later in the $H^{-1}$ divergence-residual estimate.
+
+\subt{Mixed Dirichlet--Neumann Crouzeix--Raviart theorem}
+Partition $\partial\Om^+_R = \Gamma_D \sqcup \Gamma_N$, where $\Gamma_D$ comprises the outer waveguide walls and odd-parity reflection planes, and $\Gamma_N$ comprises the even-parity reflection planes and $\Gamma_{\mathrm{cut}}$. Let $\mathcal{T}_h$ be a conforming simplicial triangulation of $\Om^+_R$, and let $V_h^{\mathrm{CR}}$ be the Crouzeix--Raviart space [19] of elementwise linear functions whose facet averages are continuous across interior facets, vanish on $\Gamma_D$, and are unconstrained on $\Gamma_N$. Define the facet-average interpolant $\Pi_h : H^1_{\Gamma_D}(\Om^+_R) \to V_h^{\mathrm{CR}}$ by $\int_F (\Pi_h u - u)\,ds = 0$ on every facet $F$.
+
+On every simplex $K\in\mathcal{T}_h$, $\nabla(\Pi_h u)|_K$ is constant, so integration by parts yields
+\[
+ \int_K \nabla(u - \Pi_h u)\cdot \nabla v_h\,dx
+ = \sum_{F\subset\partial K} (\nabla v_h\cdot n_F)\int_F (u - \Pi_h u)\,ds = 0
+ \qquad \forall v_h \in V_h^{\mathrm{CR}},
+\]
+regardless of whether $F$ is interior, Dirichlet, or Neumann. Hence the exact orthogonality $\norm{\nabla u}^2 = \norm{\nabla_h \Pi_h u}^2 + \norm{\nabla_h(u-\Pi_h u)}^2$ holds on mixed Dirichlet--Neumann domains [9--11]. Suppose $\norm{v}_{L^2(K)} \le C_h \norm{\nabla v}_{L^2(K)}$ for every $K\in\mathcal{T}_h$ and every $v\in H^1(K)$ with $\int_F v\,ds = 0$ on all $d+1$ facets of $K$. For any $k$-dimensional subspace $E_k \subset H^1_{\Gamma_D}(\Om^+_R)$, either $\Pi_h|_{E_k}$ has a non-trivial kernel---providing $u\in E_k\setminus\{0\}$ with $\Pi_h u = 0$, hence $\norm{\nabla u}^2/\norm{u}^2 \ge C_h^{-2} \ge \mu_{k,h}^{\mathrm{CR}}/(1+C_h^2\mu_{k,h}^{\mathrm{CR}})$---or $\dim \Pi_h(E_k) = k$, in which case min--max yields $u\in E_k\setminus\{0\}$ with $\norm{\nabla_h \Pi_h u}^2 \ge \mu_{k,h}^{\mathrm{CR}} \norm{\Pi_h u}^2$, and Cauchy--Schwarz (\texttt{cr\_cauchy\_schwarz\_core} in Lean) on $\norm{u} \le \norm{\Pi_h u} + \norm{u - \Pi_h u}$ gives the same lower bound on $\norm{\nabla u}^2/\norm{u}^2$. Taking the infimum of $\max_{u\in E_k\setminus\{0\}}\norm{\nabla u}^2/\norm{u}^2$ over all $k$-dimensional subspaces $E_k$ yields
+\[
+ \mu_k^N(\Om^+_R,\varepsilon) \ \ge\ \frac{\mu_{k,h}^{\mathrm{CR}}}{1 + C_h^2 \mu_{k,h}^{\mathrm{CR}}}.
+\]
+
+\subt{Self-contained elementary simplex interpolation constants}
+To avoid any external computer-assisted constant dependency, we bound $C_K$ directly from first principles. Let $v\in H^1(K)$ satisfy $\int_F v\,ds = 0$ on every facet $F$ of a $d$-simplex $K$ with vertices $P_0,\dots,P_d$ and centroid $x_K = \frac{1}{d+1}\sum_i P_i$. For each vertex $P_i$, the identity $\dv((x-P_i)v) = d\,v + (x-P_i)\cdot\nabla v$ integrates over $K$ to $d\int_K v\,dx + \int_K (x-P_i)\cdot\nabla v\,dx = 0$, since $(x-P_i)\cdot n_F = 0$ on all facets incident to $P_i$ and $\int_{F_i} v\,ds = 0$ on the opposite facet $F_i$. Averaging over $i=0,\dots,d$ gives the exact mean formula $\bar{v}_K = -\frac{1}{d|K|}\int_K (x-x_K)\cdot\nabla v\,dx$. By $L^2$-orthogonality $\norm{v}_{L^2(K)}^2 = \norm{v-\bar{v}_K}_{L^2(K)}^2 + |K|\bar{v}_K^2$, the Payne--Weinberger convex Poincaré inequality $\norm{v-\bar{v}_K}_{L^2(K)} \le \frac{h_K}{\pi}\norm{\nabla v}_{L^2(K)}$ [17], and the exact simplex second moment $\frac{1}{|K|}\int_K |x-x_K|^2\,dx = \frac{1}{(d+1)^2(d+2)}\sum_{i<j}|P_i-P_j|^2$:
+\begin{itemize}
+\item \textbf{2D right-isosceles triangle} (leg $a$, $h_K = \sqrt{2}\,a$, $\sum|P_i-P_j|^2 = 4a^2$): $C_K \le \sqrt{\frac{2}{\pi^2} + \frac{1}{36}}\,a$.
+\item \textbf{3D Kuhn tetrahedron} (cube edge $a$, $h_K = \sqrt{3}\,a$, $\sum|P_i-P_j|^2 = 10a^2$): $C_K \le \sqrt{\frac{3}{\pi^2} + \frac{1}{72}}\,a$.
+\end{itemize}
+Both rational moment identities are machine-checked in \texttt{kuhn\_simplex\_moment\_exact}.
+
+\sheet{04 \quad / \quad INERTIA CERTIFICATION}{Exact-integer Kuhn assembly and certified CR counts}
+\subt{Exact integer stiffness and mass matrices}
+Subdivide $[0,1]^d$ into uniform cubes of side $a = 1/(2n)$ ($2n$ cells per axis, keeping cells with at most one coordinate $\ge n$). Triangulating each square into two right-isosceles triangles ($d=2$) or each cube into six congruent Kuhn tetrahedra ($d=3$) produces exact integer CR matrices with zero floating-point assembly error:
+\begin{itemize}
+\item \textbf{2D ($d=2$):} With $\phi_i = 1 - 2\lambda_i$, $A = A_{\mathrm{int}}$ with local stiffness $\begin{pmatrix}4&-2&-2\\-2&2&0\\-2&0&2\end{pmatrix}$ and diagonal mass $M = \frac{a^2}{6} M_{\mathrm{int}}$ ($M_{\mathrm{loc}} = I_3$). Thus $\mu = 6\tau/a^2$ for $A_{\mathrm{int}} x = \tau M_{\mathrm{int}} x$.
+\item \textbf{3D ($d=3$):} With $\phi_i = 1 - 3\lambda_i$ and unit-determinant Kuhn Jacobians $J_r\in\mathrm{GL}_3(\ZZ)$, $A = \frac{3a}{2} A_{\mathrm{int}}$ where $(A_{\mathrm{loc}}^{(r)})_{ij} = \nabla\lambda_i\cdot\nabla\lambda_j \in \ZZ$, and $M = \frac{a^3}{120} M_{\mathrm{int}}$ where $(M_{\mathrm{loc}})_{ii} = 8$, $(M_{\mathrm{loc}})_{ij} = -1$ ($i\ne j$). Thus $\mu = 180\tau/a^2$.
+\end{itemize}
+For an exact binary float $\tau > 0$ and a verified fill-reducing permutation $P$, Sylvester's law of inertia implies that if outward-rounded interval sparse $LDL^\top$ factorization of $P(A_{\mathrm{int}} - \tau M_{\mathrm{int}})P^\top$ succeeds with $0\notin \mathbf{d}_k$ for every pivot $k=1,\dots,N$ and yields $n_-$ strictly negative pivots, then $\mu_{n_-+1,h}^{\mathrm{CR}} > \sigma(\tau)$, and monotonicity (\texttt{cr\_lower\_bound\_monotone}) gives $\mu_{n_-+1}^N(\Om^+_R,\varepsilon) \ge \frac{\sigma(\tau)}{1 + C_h^2 \sigma(\tau)}$.
+
+\subt{Dual independent inertia verifiers and certified counts}
+Verifier A (\texttt{a/cr\_verify.hpp}) runs Tim Davis's up-looking sparse $LDL^\top$ [21] under hardware \texttt{FE\_UPWARD} rounding; Verifier B (\texttt{b/ldl\_b.cpp}) runs an independent left-looking column-linked sparse interval $LDL^\top$ storing $(L, LD)$ factors separately to eliminate $D_j$-remultiplication wrapping, followed by 169-bit \texttt{flint.arb} evaluation of $\sigma/(1+C_h^2\sigma)$. Both verifiers independently reconstruct $A_{\mathrm{int}}, M_{\mathrm{int}}$ from $(d,n,\varepsilon)$ and verify bijectivity of $P$. All twelve CR certificates (seven sector counts and five non-circular $\lambda_1$ rough lower bounds) pass both verifiers identically:
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcrrccc@{}}
+\toprule
+Tag & Sector & Grid ($a=1/(2n)$) & CR DOFs $N$ & Inertia $(n_-, n_+)$ & Certified LB ($\pi^2$) & Target ($\pi^2$) & Role\\
+\midrule
+\texttt{2d\_pp\_cnt} & 2D \texttt{++} & $n=16$ & $2{,}336$ & $(1, 2{,}335)$ & $\ge 1.256323$ & $>1.00$ & $\#(\texttt{++})\le 1$\\
+\texttt{2d\_mp\_cnt} & 2D \texttt{-+} & $n=16$ & $2{,}304$ & $(0, 2{,}304)$ & $\ge 1.112100$ & $>1.00$ & $\#(\texttt{-+})=0$\\
+\texttt{2d\_mm\_cnt} & 2D \texttt{--} & $n=16$ & $2{,}272$ & $(1, 2{,}271)$ & $\ge 4.297163$ & $>4.00$ & $\#(\texttt{--})\le 1$\\
+\texttt{3d\_ppp\_cnt} & 3D \texttt{+++} & $n=8$ & $24{,}960$ & $(1, 24{,}959)$ & $\ge 2.206719$ & $>2.00$ & $\#(\texttt{+++})\le 1$\\
+\texttt{3d\_mpp\_cnt} & 3D \texttt{-++} & $n=8$ & $24{,}576$ & $(0, 24{,}576)$ & $\ge 2.031159$ & $>2.00$ & $\#(\texttt{-++})=0$\\
+\texttt{3d\_pmm\_cnt} & 3D \texttt{+--} & $n=8$ & $24{,}192$ & $(1, 24{,}191)$ & $\ge 5.095134$ & $>5.00$ & $\#(\texttt{+--})\le 1$\\
+\texttt{3d\_mmm\_cnt} & 3D \texttt{---} & $n=12$ & $81{,}216$ & $(1, 81{,}215)$ & $\ge 8.058761$ & $>8.00$ & $\#(\texttt{---})\le 1$\\
+\midrule
+\texttt{2d\_pp\_lb1} & 2D \texttt{++} & $n=16$ & $2{,}336$ & $(0, 2{,}336)$ & $\ge 0.546780$ & $>0.50$ & $\lambda_{\mathrm{rough}}=0.50\pi^2$\\
+\texttt{2d\_mm\_lb1} & 2D \texttt{--} & $n=16$ & $2{,}272$ & $(0, 2{,}272)$ & $\ge 3.384898$ & $>3.20$ & $\lambda_{\mathrm{rough}}=3.20\pi^2$\\
+\texttt{3d\_ppp\_lb1} & 3D \texttt{+++} & $n=8$ & $24{,}960$ & $(0, 24{,}960)$ & $\ge 1.098162$ & $>1.00$ & $\lambda_{\mathrm{rough}}=1.00\pi^2$\\
+\texttt{3d\_pmm\_lb1} & 3D \texttt{+--} & $n=8$ & $24{,}192$ & $(0, 24{,}192)$ & $\ge 4.093978$ & $>4.00$ & $\lambda_{\mathrm{rough}}=4.00\pi^2$\\
+\texttt{3d\_mmm\_lb1} & 3D \texttt{---} & $n=8$ & $23{,}808$ & $(0, 23{,}808)$ & $\ge 5.833582$ & $>5.50$ & $\lambda_{\mathrm{rough}}=5.50\pi^2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Together with the upper-bound trial functions constructed in Sections 05--07 (each yielding a Rayleigh quotient strictly below $\Lambda_\dagger(\varepsilon)$ in its symmetry wedge), these CR bounds certify the exact count in every reflection sector of $\Om_{2D}$ and $\Om_{3D}$ (confirming the known 2D cross and L-bend uniqueness results cited in [2,4,6,7] via explicit inertia certificates).
+
+\sheet{05 \quad / \quad EXACT-TAIL $H(\dv)$}{Zero-truncation exact-tail lifts and Kato--Temple bounds}
+\subt{Why domain truncation fails for sharp waveguide bounds}
+Standard CAP methods on $\RR^d$ use Agmon ball-truncation for $\Lambda < 0$ or Dirichlet-truncate arms at large $L$. Since waveguide modes decay as $e^{-\kappa_1(x_j-1/2)}$ with $\kappa_1 = \sqrt{\Lambda_\dagger-\lambda_1}$ ($\approx 2.05$ for 3D $T_{2g}$), reaching $e^{-2\kappa_1 L_{\mathrm{trunc}}}\le 10^{-5}$ requires $L_{\mathrm{trunc}} \ge \frac{5\ln 10}{2\kappa_1} \approx 2.8$, nearly quadrupling arm length vs.\ $L=3/4$. We instead eliminate truncation error completely at $L=3/4$ ($R=5/4$) via exact semi-infinite evanescent tails in $H^1_0$ and $H(\dv)$.
+
+\subt{Exact $C^1$ Hermite lift and exact-divergence $H(\dv)$ flux lift}
+Fix $L = 3/4$, a parameter $\mu \in (0, \Lambda_\dagger)$, and a finite list of $L^2$-orthonormal transverse eigenfunctions $\{\psi_m\}_{m=1}^M$ on the arm cross-section $\omega$ satisfying $-\Delta_\perp \psi_m = \nu_m \psi_m$ with $\nu_m > \mu$, Dirichlet walls on $\partial\omega \cap \Gamma_D$, and Neumann walls on $\partial\omega \cap \Gamma_N$. Set $\kappa_m = \sqrt{\nu_m - \mu} > 0$, $c_m = -\kappa_m L$, and local arm coordinate $t = (x_{\mathrm{ax}} - 1/2)/L \in [0,1]$ on the stub $x_{\mathrm{ax}}\in [1/2, R]$. Define the cubic Hermite profile
+\[
+ \chi_m(t) = (3 - c_m)t^2 + (c_m - 2)t^3,
+ \qquad
+ I_{\chi,m} = \int_{1/2}^R \chi_m\Big(\frac{s-1/2}{L}\Big)\,ds = L\Big(\frac{1}{2} - \frac{c_m}{12}\Big).
+\]
+One checks algebraically (\texttt{tail\_lift\_hermite\_exact} in Lean) that $\chi_m(0)=\chi_m'(0)=0$, $\chi_m(1)=1$, and $\frac{1}{L}\chi_m'(1) = -\kappa_m$. Extending $\Phi_m$ by $0$ on the core ($x_{\mathrm{ax}} \le 1/2$), by $\chi_m(t)\psi_m(x_\perp)$ on the stub ($x_{\mathrm{ax}}\in[1/2,R]$), and by $e^{-\kappa_m(x_{\mathrm{ax}}-R)}\psi_m(x_\perp)$ on the semi-infinite tail ($x_{\mathrm{ax}}\ge R$) produces a globally $C^1$ function $\Phi_m \in H^1_{\Gamma_D}(\Om_{\mathrm{wedge}})$ with zero truncation error.
+
+To pair $\Phi_m$ with a globally $H(\dv)$-conforming flux lift $Q_m$ satisfying $-\dv Q_m = \Phi_m$ pointwise on the entire infinite domain, define the constant $\alpha_m = -(\kappa_m + \kappa_m^2 I_{\chi,m})/(\mu \nu_m L)$ and stub profiles
+\[
+ f_m(t) = \frac{\kappa_m^2}{\mu}\int_{1/2}^{1/2+Lt} \chi_m\,ds + \nu_m \alpha_m L(3t^2 - 2t^3),
+ \qquad
+ g_m(t) = \frac{\chi_m(t)}{\mu} + 6\alpha_m t(1-t).
+\]
+Set $Q_m = 0$ on the core, $Q_m = (g_m(t)\nabla_\perp\psi_m,\; f_m(t)\psi_m)$ on the stub, and $Q_m = \frac{1}{\mu}\nabla \Phi_m$ on the tail $x_{\mathrm{ax}}\ge R$. Then:
+\begin{enumerate}
+\item At $t=0$ ($x_{\mathrm{ax}}=1/2$): $f_m(0)=g_m(0)=0$, so $Q_m\cdot n = 0$ matches the zero core lift.
+\item At $t=1$ ($x_{\mathrm{ax}}=R$): $f_m(1) = \frac{\kappa_m^2}{\mu}I_{\chi,m} + \nu_m L\alpha_m = -\frac{\kappa_m}{\mu}$ (\texttt{tail\_flux\_cut\_matching}), matching the normal flux $Q_m^{\mathrm{tail}}\cdot e_{\mathrm{ax}}|_{x_{\mathrm{ax}}=R} = -\frac{\kappa_m}{\mu}\psi_m$ identically.
+\item Pointwise on the stub: since $\frac{1}{L}f_m'(t) = \frac{\kappa_m^2}{\mu}\chi_m(t) + 6\nu_m\alpha_m t(1-t)$ and $-\Delta_\perp\psi_m = \nu_m\psi_m$, the $\alpha_m$ bump terms cancel identically (\texttt{tail\_flux\_div\_exact}), leaving
+\[
+ -\dv Q_m = \big(\nu_m g_m(t) - L^{-1}f_m'(t)\big)\psi_m = \frac{\nu_m - \kappa_m^2}{\mu}\chi_m(t)\psi_m = \Phi_m.
+\]
+\item On the tail: $-\dv Q_m^{\mathrm{tail}} = -\frac{1}{\mu}\Delta \Phi_m = \frac{\nu_m - \kappa_m^2}{\mu}\Phi_m = \Phi_m$. On every Neumann wall $\Gamma_N$, $\partial_n\psi_m = 0$ implies $Q_m\cdot n = 0$.
+\end{enumerate}
+
+\subt{Kato--Temple / Lehmann--Goerisch essential-spectrum enclosure}
+Let $u = u_{\mathrm{FE}} + \sum_{m=1}^M b_m \Phi_m \in H^1_{\Gamma_D}(\Om_{\mathrm{wedge}})$ where $b_m\in\RR$ are the witness tail amplitudes and $u_{\mathrm{FE}}$ vanishes on $\Gamma_D \cup \Gamma_R$ (hence extends by $0$ to the infinite domain), and let $q = q_{\mathrm{FE}} + \sum_{m=1}^M b_m Q_m \in H(\dv,\Om_{\mathrm{wedge}})$ where $q_{\mathrm{FE}}\cdot n = 0$ on $\Gamma_N \cup \Gamma_R$ (hence extends by $0$ to the infinite domain). Define $a_0 = \norm{\nabla u}_{L^2}^2$, $a_1 = \norm{u}_{L^2}^2$, and $a_2 = \norm{A^{-1/2}u}_{L^2}^2$. Since $-\dv Q_m = \Phi_m$ everywhere, the global divergence residual is supported strictly inside the bounded mesh:
+\[
+ r_{\dv} := \norm{\dv q + u}_{L^2(\Om_{\mathrm{wedge}})} = \norm{\dv q_{\mathrm{FE}} + u_{\mathrm{FE}}}_{L^2(\Om_{\mathrm{wedge},R})}.
+\]
+Because $A^{-1/2}\dv : H_{\Gamma_N}(\dv) \to L^2$ is a contraction ($\norm{A^{-1/2}\dv q} \le \norm{q}$ by integration by parts against $A^{-1}w$) and $\norm{A^{-1/2}w} \le \lambda_1^{-1/2}\norm{w}$, any certified lower bound $\lambda_0 \in (0,\lambda_1]$ yields
+\[
+ a_2 = \norm{A^{-1/2}u}^2 = \norm{-A^{-1/2}\dv q + A^{-1/2}(\dv q + u)}^2
+ \ \le\ \Big(\norm{q}_{L^2} + \frac{r_{\dv}}{\sqrt{\lambda_0}}\Big)^2 =: a_2^{\mathrm{rig}}.
+\]
+Now let $\rho = \Lambda_\dagger(\varepsilon)$. Because Section 04 proves $\sigma(A_\varepsilon)\cap(\lambda_1,\rho) = \emptyset$, the spectral measure $dE(\lambda)$ of $u$ is supported on $\{\lambda_1\}\cup[\rho,\infty)$, where $(\lambda-\lambda_1)(\rho-\lambda)/\lambda \le 0$. Integrating against $d\norm{E(\lambda)u}^2$ yields $\rho a_1 + \lambda_1 a_1 - a_0 - \rho \lambda_1 a_2 \le 0$. Hence whenever $\tilde\mu := a_0/a_1 < \rho$ and $\rho a_2^{\mathrm{rig}} > a_1$ (\texttt{kato\_temple\_essential\_spectrum} in Lean),
+\[
+ \frac{\rho a_1 - a_0}{\rho a_2^{\mathrm{rig}} - a_1} \ \le\ \lambda_1 \ \le\ \frac{a_0}{a_1}.
+\]
+
+\sheet{06 \quad / \quad GRADED MESHES \& QUADRATURE}{Apel--Nicaise grading, hybridization and Bernstein remainders}
+\subt{Anisotropic graded meshes and fourth-order $P_4/\mathbf{RT}_4$ witnesses}
+Near every re-entrant corner ($d=2$) and re-entrant edge ($d=3$), eigenfunctions exhibit $r^{2/3}$ singularities that limit uniform-mesh convergence to $O(n^{-4/3})$ regardless of polynomial degree. Following Apel and Nicaise [18], we construct a 1D tensor-product grid $g$ on $[0, 1/2 + L]$ ($L = 3/4$) clustered algebraically with integer exponent $\beta = 4$ at the re-entrant interface $x_j = 1/2$:
+\[
+ g_i = \frac{1}{2}\Big(1 - \Big(1 - \frac{i}{n}\Big)^4\Big)\ (0\le i\le n),
+ \qquad
+ g_{n+j} = \frac{1}{2} + \frac{3}{4}\Big(\frac{j}{m}\Big)^4\ (0\le j\le m).
+\]
+Applying the Freudenthal--Kuhn simplicial subdivision to each cell of $g^d$ restricted to the fundamental symmetry wedge produces an exact conforming partition of the domain with zero gaps and zero overlaps. During offline witness generation on these graded meshes, fourth-order conforming Lagrange elements $P_4$ coupled to $M$ exact-tail lifts $\Phi_m$ were observed to recover rapid high-order error decay (this generation observation is outside the verified release data).
+
+For the dual flux $q_{\mathrm{FE}}\in \mathbf{RT}_4$, offline witness generation solves:
+\begin{itemize}
+\item \textbf{2D ($A_1$, $B_2$):} Global diagonally equilibrated conforming $\mathbf{RT}_4 \times P_4^{\mathrm{DG}}$ saddle system using 169-bit \texttt{flint.arb}-inverted reference basis matrices plus two steps of iterative refinement ($r_{\dv} \le 3.3\times 10^{-10}$).
+\item \textbf{3D ($A_{1g}$, $T_{2g}$, $A_{2u}$):} Hybridized $\mathbf{RT}_4$ [20] with local diagonal equilibration of every tetrahedral saddle block, reducing the global solve to an SPD face-multiplier Schur complement solved by face-block-preconditioned CG, followed by an exact bit-for-bit $H(\dv)$ projection setting $q_K\cdot n = 0.0$ on $\Gamma_N\cup\Gamma_R$ and $q_{K_1}\cdot n_1 = -q_{K_2}\cdot n_2$ on every interior face ($r_{\dv} \le 1.22\times 10^{-7}$, normal jump $= 0.0$ bit-for-bit).
+\end{itemize}
+Notice that the solver itself is completely untrusted: all verification is performed strictly post-hoc on the six frozen binary witnesses (\texttt{witness/*.bin}, total size $10.2$ MiB / $10{,}668{,}956$ bytes).
+
+\subt{Exact decomposition of integrals and Bernstein-ellipse quadrature bounds}
+Expanding $u = u_{\mathrm{FE}} + \Phi_{\mathrm{lift}}$ and $q = q_{\mathrm{FE}} + Q_{\mathrm{lift}}$ splits all integrals into three pieces:
+\begin{enumerate}
+\item \textbf{Pure-FE integrals} ($\norm{u_{\mathrm{FE}}}^2$, $\norm{\nabla u_{\mathrm{FE}}}^2$, $\norm{q_{\mathrm{FE}}}^2$, $\norm{\dv q_{\mathrm{FE}} + u_{\mathrm{FE}}}^2$): exact polynomials on every simplex of degree $\le 2p+2 = 10$. Verifier A integrates them exactly via Gauss--Legendre sum-of-squares ($n_{\mathrm{1D}} = p+3$ in 3D, $p+4$ in 2D); Verifier B evaluates them via exact rational simplex factorial Gram matrices $\int_{\hat K} x^a y^b z^c = \frac{a!b!c!}{(a+b+c+d)!}$ with zero quadrature.
+\item \textbf{Pure-lift and semi-infinite tail integrals}: because the transverse modes $\psi_m$ are exactly orthonormal on $\omega$ with $\int_\omega \nabla_\perp\psi_m\cdot\nabla_\perp\psi_\ell = \nu_m\delta_{m\ell}$, all cross-mode pure-lift integrals vanish identically. Each diagonal mode reduces to a degree-$\le 8$ 1D polynomial integral on $[0,L]$ plus the exact tail integrals $\frac{1}{2\kappa_m}$, $\frac{\kappa_m^2+\nu_m}{2\kappa_m}$, and $\frac{\kappa_m^2+\nu_m}{2\kappa_m\mu^2}$ on $[R,\infty)$. Verifier A uses exact 6-point 1D Gauss--Legendre; Verifier B uses closed-form rational polynomial integration.
+\item \textbf{Linear arm cross-terms} ($2\ip{u_{\mathrm{FE}}}{\Phi_{\mathrm{lift}}}$, $2\ip{\nabla u_{\mathrm{FE}}}{\nabla\Phi_{\mathrm{lift}}}$, $2\ip{q_{\mathrm{FE}}}{Q_{\mathrm{lift}}}$): supported strictly on arm elements and entire in $(x_1,\dots,x_d)$. Under the Duffy map $(u,v,w)\in[0,1]^3 \mapsto (u,(1-u)v,(1-u)(1-v)w)$, the 1D $N$-point Gauss--Legendre error for a function $g$ analytic on the Bernstein ellipse $E_\rho\subset\mathbb{C}$ (semi-axes $a_\rho = (\rho+\rho^{-1})/2$, $b_\rho = (\rho-\rho^{-1})/2$) follows from its Chebyshev series $g(t) = \sum_{k=0}^\infty a_k T_k(t)$ [23]: $|a_k| \le 2M/\rho^k$, $E_N(T_k)=0$ for $k<2N$, and $|E_N(T_k)|\le 2+2=4$ on $[-1,1]$, so rescaling to $[0,1]$ yields
+\[
+ |I_{[0,1]}(f) - Q_{N,[0,1]}(f)| \ \le\ \frac{4}{\rho^{2N}(1 - \rho^{-1})} \sup_{z\in E_\rho^{[0,1]}} |f(z)|.
+\]
+By the exact 3D telescoping identity $I_1 I_2 I_3 - Q_1 Q_2 Q_3 = (I_1-Q_1)I_2 I_3 + Q_1(I_2-Q_2)I_3 + Q_1 Q_2(I_3-Q_3)$ (\texttt{quad\_telescoping\_3d} in Lean) and $\norm{I_{[0,1]}} = \norm{Q_{N,[0,1]}} = 1$, each of the three remainder terms complexifies \emph{only one} Duffy coordinate into $E_\rho^{[0,1]}$ while keeping the other two strictly real in $[0,1]$, avoiding cubic imaginary blow-up and bounding every arm element's quadrature remainder rigorously in complex interval arithmetic (\texttt{Civ} in Verifier A, \texttt{flint.acb} in Verifier B).
+\end{enumerate}
+
+\sheet{07 \quad / \quad NUMERICAL RESULTS}{Detailed enclosures and comparison with prior literature}
+\subt{Witness dimensions, residual budgets and dual-verifier agreement}
+Both independent verifiers verify the exact same six frozen witness files (\texttt{cr\_perm.bin} plus five $P_4/\mathbf{RT}_4$ enclosure files, $L = 3/4$, $\beta = 4$). The table below compares the outward-formatted 10-decimal outputs of Verifier A (C++20 \texttt{FE\_UPWARD}, $n_{\mathrm{arm}}=14$, $\rho_{\mathrm{ell}}=4$ in 3D) and Verifier B (169-bit \texttt{flint.arb}/\texttt{acb}, $n_{\mathrm{arm}}=13$, $\rho_{\mathrm{ell}}=4.5$ in 3D).
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcrrrrcc@{}}
+\toprule
+Case & Mesh & Elems & $M$ & Size & Verifier A ($\lambda_1/\pi^2$) & Verifier B ($\lambda_1/\pi^2$) & $r_{\dv} \le$\\
+\midrule
+2D $A_1$ & $n=20$ & $1{,}200$ & 4 & 0.42 MiB & $[0.6596063621,\, 0.6596063772]$ & $[0.6596063621,\, 0.6596063772]$ & $3.3\times 10^{-10}$\\
+2D $B_2$ & $n=24$ & $1{,}728$ & 4 & 0.60 MiB & $[3.7164815715,\, 3.7164817178]$ & $[3.7164815720,\, 3.7164817178]$ & $1.7\times 10^{-10}$\\
+3D $A_{1g}$ & $n=8$ & $2{,}048$ & 3 & 2.11 MiB & $[1.2801789411,\, 1.2801832841]$ & $[1.2801789404,\, 1.2801832842]$ & $1.22\times 10^{-7}$\\
+3D $T_{2g}$ & $n=7$ & $4{,}116$ & 6 & 4.23 MiB & $[4.5750794402,\, 4.5752655752]$ & $[4.5750725194,\, 4.5752656128]$ & $2.0\times 10^{-8}$\\
+3D $A_{2u}$ & $n=8$ & $2{,}048$ & 3 & 2.11 MiB & $[6.8610619476,\, 6.8612424925]$ & $[6.8610578179,\, 6.8612425296]$ & $3.3\times 10^{-8}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Total arm quadrature remainder on $a_0$ is bounded by $2.3\times 10^{-11}$ (2D $A_1$), $1.1\times 10^{-10}$ (2D $B_2$), $2.5\times 10^{-9}$ (3D $A_{1g}$), $3.7\times 10^{-7}$ (3D $T_{2g}$), and $3.3\times 10^{-7}$ (3D $A_{2u}$)---two to three orders of magnitude smaller than the discretization gap in every case.
+
+\subt{Comparison with classical and recent waveguide literature}
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Mode & Prior work & Prior estimate (non-rigorous) & Our certified enclosure\\
+\midrule
+2D Cross $A_1$ & Schult--Ravenhall--Wyld (1989) [5] & $\approx 0.66\,\pi^2$ & $[0.659606362,\; 0.659606378]\,\pi^2$\\
+2D L-bend & Exner et al.\ [6]; DLR [8]; DLO [26] & $\approx 0.92934\,\pi^2$ [8]; $\approx 0.9291205\,\pi^2$ [26] & $[0.929120392,\; 0.929120430]\,\pi^2$\\
+2D Cross $B_2$ & SRW [5]; $4\times$ L-bend [6,26] & $\approx 3.72\,\pi^2$ [5]; $4\times\text{[26]}\approx 3.716482\,\pi^2$ & $[3.716481571,\; 3.716481718]\,\pi^2$\\
+3D Cross $A_{1g}$ & Chesnel--Nazarov (2023) [1, \S6.1] & $\approx 12.9$ ($P_1$ FreeFem++) & $[12.634859,\; 12.634903]$\\
+3D Cross $T_{2g}$ & Chesnel--Nazarov (2023) [1, \S6.1] & $\approx 46.7$ ($P_1$ FreeFem++)$^\dagger$ & $[45.15415,\; 45.15607]$\\
+3D Cross $A_{2u}$ & Bakharev--Matveenko--Nazarov [3,4,27] & No prior numerical enclosure & $[67.71592,\; 67.71776]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Three quantitative conclusions stand out ($^\dagger$Chesnel and Nazarov [1, \S6.1] report $\approx 46.7$ as a first embedded eigenvalue estimate without assigning the $T_{2g}$ symmetry or multiplicity $3$; identifying it with our $T_{2g}$ triplet is our interpretation):
+\begin{enumerate}
+\item For 3D $A_{1g}$, Chesnel and Nazarov [1] proved analytically that $\#\sigma_d(-\Delta_{\Om_{3D}}) = 1$ (see also [2--4,27] for slab crosses/Fichera layers [2] and cylinder/bar crosses [3,4,27], and [2,4,6] for 2D uniqueness) and reported a coarse $P_1$ FreeFem++ estimate $\mu_1 \approx 12.9$. Our simultaneous certified bounds $\lambda_1 \in [12.634859, 12.634903]$ and $\lambda_1/\pi^2 \in [1.2801789, 1.2801833]$ prove that the ground state lies $2.06\%$ below $12.9$ (strictly separated in \texttt{cert\_enclosures\_3d}).
+\item For the 3D $T_{2g}$ embedded BIC in $(2\pi^2, 5\pi^2)$, our simultaneous bounds $\lambda_1 \in [45.15415, 45.15607]$ and $\lambda_1/\pi^2 \in [4.575072, 4.575266]$ lie $3.31\%$ below $46.7$, certify exact multiplicity $3$ across the \texttt{+--}/\texttt{-+-}/\texttt{--+} orbit (hence at least multiplicity $3$ for the full operator), and prove no other eigenvalue exists in \texttt{+--} below $5\pi^2$.
+\item For the 3D $A_{2u}$ embedded BIC in $(5\pi^2, 8\pi^2)$, we provide, to our knowledge, the first rigorous existence, uniqueness in \texttt{---} below $8\pi^2$ (hence at least multiplicity $1$ for the full operator), and $2.7\times 10^{-5}$-width bounds $\lambda_1 \in [67.71592, 67.71776]$ and $\lambda_1/\pi^2 \in [6.861057, 6.861243]$.
+\end{enumerate}
+
+\subt{Novelty relative to verified finite-element toolkits}
+A direct audit of existing verified eigenvalue frameworks---specifically Liu--Oishi [9], Carstensen--Gedicke [10], Liu [11], Nakao--Plum--Watanabe [12], Vejchodsk\'y [25], and Liu--Plum [24] together with \texttt{xfliu/LG-Method} and \texttt{xfliu/vfem} (documented in \texttt{PRIOR\_ART.md})---positions our contribution. Vejchodsk\'y [25] earlier paired bounded-domain CR lower bounds with Lehmann--Goerisch enclosures, and Liu and Plum [24] (\texttt{LG-Method}) developed high-precision two-stage graded-mesh bounds on bounded domains; meanwhile Plum's homotopy method [12] treats unbounded domains via continuation. Our framework complements these via: (i) zero-truncation exact-tail $H(\dv)$ lifts on unbounded waveguides with positive thresholds $\Lambda_\dagger > 0$, avoiding both Agmon/domain truncation and homotopy continuation; (ii) hybridized $\mathbf{RT}_4$ equilibration with bit-for-bit $H(\dv)$ projection (observed during offline generation to scale cleanly to $4{,}116$ graded 3D tetrahedra without dense inversion); and (iii) complete hardware-rounded interval inertia counts and crossed-waveguide/BIC enclosures across all reflection sectors of $\Om_{2D}$ and $\Om_{3D}$.
+
+\sheet{08 \quad / \quad VERIFICATION ARCHITECTURE}{Dual independent verifiers, 3-kernel Lean and tamper controls}
+\subt{Two independent verification chains}
+Every claim in \texttt{data/claims.tsv} is independently checked from scratch from the frozen binary witnesses by two separate implementations sharing zero assembly, quadrature, or linear-algebra code:
+\begin{itemize}
+\item \textbf{Verifier A (\texttt{a/main.cpp}, standalone C++20):} Compiled with \texttt{-std=c++20} \texttt{-Wall} \texttt{-Wextra} \texttt{-Werror} \texttt{-fno-fast-math} \texttt{-ffp-contract=off} as both optimized \texttt{A} (\texttt{-O3 -ftrapv}) and fatal sanitized \texttt{SA} (\texttt{-O1 -g} \texttt{-fsanitize=address,undefined} \texttt{-fno-sanitize-recover=all}). Sets hardware rounding permanently to \texttt{FE\_UPWARD} with a startup FPU self-test and post-verification rounding-mode check. Uses custom 256-bit normalized floating-point midpoint-radius ball arithmetic (\texttt{a/fp256.hpp}, unsigned 256-bit integer midpoint with hardware \texttt{FE\_UPWARD} double radius and proved outward subnormal scaling) for reference $P_4/\mathbf{RT}_4$ Vandermonde inversions, Taylor-series \texttt{Iv}/\texttt{Civ} trig and hyperbolic functions with zero \texttt{libm} transcendental trust, Tim Davis up-looking sparse $LDL^\top$ for CR inertia, and Gauss--Legendre sum-of-squares plus \texttt{Civ} Bernstein-ellipse remainders for all five enclosures.
+\item \textbf{Verifier B (\texttt{b/verify\_b.py} + \texttt{b/ldl\_b.cpp}):} Uses an independent left-looking column-linked sparse interval $LDL^\top$ C++20 binary (compiled as \texttt{B} and fatal ASan/UBSan \texttt{SB}, receiving exact IEEE-754 hexadecimal shifts \texttt{tau\_cert.hex()}) paired with 169-bit \texttt{flint.arb}/\texttt{acb} [22] in Python. Evaluates pure-FE integrals via exact rational simplex factorial Gram matrices (zero quadrature), pure-lift integrals via closed-form rational polynomial integration (zero 1D quadrature), and arm cross-terms via batched \texttt{arb\_mat} + \texttt{flint.acb} Bernstein-ellipse bounds across 4 workers.
+\end{itemize}
+Both verifiers independently check: exact dyadic cut/length matching ($R - 1/2 = L$ with zero rounding tolerance), exact Kuhn mesh partition of the fundamental wedge (blocking gaps, overlaps, and non-structured vertex perturbations; exact byte identity is enforced by \texttt{MANIFEST.sha256}), positive Jacobian determinants on every simplex, exact structured grid-index boundary classification (zero coordinate tolerance), bit-for-bit Dirichlet boundary zeros $u_{\mathrm{FE}}|_{\Gamma_D\cup\Gamma_R} = 0$, bit-for-bit Neumann/cut flux zeros $q_{\mathrm{FE}}\cdot n|_{\Gamma_N\cup\Gamma_R} = 0$, bit-for-bit interior normal flux continuity $q_{K_1}\cdot n_1 + q_{K_2}\cdot n_2 = 0$, complete Gauss--Legendre root/weight certification, non-circularity $\lambda_{\mathrm{rough}} \le \lambda_1^{\mathrm{CR}}$, essential-spectrum validity $a_0/a_1 < \rho$, duplicate-free \texttt{data/claims.tsv} parsing, and strict containment inside all published claims.
+
+\subt{Three-kernel (four-invocation) pure Lean 4.36.0 formalization}
+The file \texttt{lean/Waveguides.lean} imports only \texttt{Init} (zero external packages, zero \texttt{sorry}, zero \texttt{Classical.choice}, zero \texttt{native\_decide}, zero \texttt{Float}) and formalizes 15 public theorems covering: list length $48$ of the enumerated signed-permutation list (\texttt{oh\_order\_48}) and prescribed $O_h$/$D_4$ irrep dimension-square sums, the cyclic Boolean shift on the three $T_{2g}$ sector triples (\texttt{t2g\_cyclic\_multiplicity\_3}), CR Cauchy--Schwarz and monotonicity over \texttt{Int}, rational denominator identities for 2D/3D Kuhn simplex second moments, exact-tail Hermite and divergence-cancellation identities, Kato--Temple essential-spectrum lower bound, 3D telescoping quadrature, and exact integer-scaled endpoint/margin certificates matching \texttt{data/claims.tsv}. During replay, \texttt{audit/kernels.sh} checks SHA-256 binary pins (\texttt{lean/tools.tsv}) and replays the export through three independent proof kernels (four checker invocations): \texttt{lake --wfail build} and \texttt{leanchecker --fresh} (both in the official Lean 4.36.0 kernel), plus external checkers \texttt{nanoda\_bin} (with \texttt{unpermitted\_axiom\_hard\_error:\ true}) and \texttt{con-ron --verified}. The exported axiom set is strictly \texttt{\{propext\}}. All algebraic lemmas operate over \texttt{Int}; \texttt{kuhn\_simplex\_moment\_exact} checks the rational denominator identities bridging $1/72$ and $1/36$ (not symbolic calculus integration), and \texttt{cert\_enclosures\_2d} checks the integer-scaled $4\times$ L-bend endpoint bracketing.
+
+\subt{Hostile tamper suite and reproducible typesetting}
+The script \texttt{audit/tamper.py} executes 312 live fail-closed negative tests plus 13 positive controls (run in both standard and \texttt{-O} modes, with explicit exception-type, positive exit-code, and message-substring assertions) against \texttt{A}, \texttt{SA}, \texttt{B}, \texttt{SB}, \texttt{b/verify\_b.py}, compiled \texttt{Ball256} subnormal/underflow regressions (under \texttt{A} and \texttt{SA} flags), and \texttt{audit/guard.py}. The suite tests truncated/padded binaries, corrupted headers, swapped CR payloads and mismatched \texttt{pid}s, non-bijective permutations, shifted $\tau$ values, exact 1-ULP cut/length mismatches (\texttt{0x1.7ffffffffffffp-1} vs.\ $5/4$), perturbed coordinates, inverted simplices, violated Dirichlet BCs, violated Neumann/cut fluxes, non-zero interior $H(\dv)$ jumps ($10^{-14}$, $10^{-12}$ on every witness including $T_{2g}$, and $10^{-6}$), duplicate/out-of-range/unsorted/wrong-arm tail modes, non-circular $\lambda_{\mathrm{rough}}$ and $\rho$ gates, isolated essential-spectrum validity violations ($a_0/a_1 \ge \rho$), duplicate/tightened/mutated \texttt{claims.tsv} rows, README/TeX count and width drift, and altered manifest hashes. Positive controls include unmodified 2D and 3D \texttt{verify\_b} runs. Every negative mutation fails closed, and all positive controls pass.
+
+\sheet{09 \quad / \quad VERIFICATION SCOPE}{Trust boundary, limitations and reproduction}
+\subt{Explicit verification boundary}
+To keep the evidentiary status completely transparent for independent mathematical and software review, we separate what is machine-checked from what remains subject to human audit:
+\begin{itemize}
+\item \textbf{Machine-checked by three Lean kernels (four invocations, \texttt{propext} only):} List length $48$ of the enumerated signed-permutation list (\texttt{oh\_order\_48}) and prescribed $D_4$/$O_h$ irrep dimension-square sums; cyclic Boolean shift on the three two-minus sector triples (\texttt{t2g\_cyclic\_multiplicity\_3}); polynomial/ordered-ring steps over \texttt{Int} of CR Cauchy--Schwarz, CR monotonicity, rational denominator identities for Kuhn simplex second moments, Hermite and flux-divergence cancellation, Kato--Temple monotonicity, 3D telescoping quadrature, and exact integer-scaled endpoint/margin inequalities (including the $4\times$ L-bend endpoint bracketing in \texttt{cert\_enclosures\_2d}).
+\item \textbf{Machine-checked by dual independent verifiers (\texttt{A/SA} and \texttt{B/SB}):} Exact integer CR matrices, bijective permutations, outward-rounded sparse $LDL^\top$ inertia, exact Kuhn mesh partition, bit-for-bit Dirichlet and $H(\dv)$ continuity, exact polynomial and closed-form pure-lift integrals, complex-interval Bernstein-ellipse quadrature remainders, non-circular $\lambda_{\mathrm{rough}}$ bounds, and outward containment in \texttt{data/claims.tsv}.
+\item \textbf{Outside Lean (subject to human mathematical review):} Continuous functional-analytic foundations (self-adjointness of $-\Delta$ on operator domain $\{u\in H^1_0(\Om_{dD}) : -\Delta u \in L^2(\Om_{dD})\}$ with form domain $H^1_0(\Om_{dD})$, unitary reflection/dilation equivalences, Dirichlet--Neumann bracketing on unbounded domains, Payne--Weinberger convex Poincaré inequality [17], Kato--Temple spectral theorem integration [13--16], and Chebyshev series convergence on Bernstein ellipses [23]), the C++20/Python/FLINT/LLVM/hardware stack, and the transcription between the mathematical problem statement and verifier code.
+\end{itemize}
+
+\subt{Offline cold reproduction}
+The release archive \texttt{waveguides-3d-bic-bounds} version 1.0.0 bundles all sources, formal proofs, and witnesses ($\approx 10.8$ MiB) and runs completely offline (\texttt{UV\_OFFLINE=1}) with no GPU and no external FEM solver, given locally provisioned host prerequisites: Apple \texttt{clang} (C++20), the pinned Lean 4.36.0 toolchain and external checkers (\texttt{leanchecker}, \texttt{leanexport}, \texttt{nanoda\_bin}, \texttt{con-ron}), a populated \texttt{uv} cache for Python 3.12 (\texttt{python-flint==0.9.0}, \texttt{numpy==2.6.0}), Tectonic 0.17.0 with cached TeX resources, and Swift/PDFKit. From the root of the unpacked archive:
+\begin{verbatim}
+shasum -a 256 -c MANIFEST.sha256
+UV_OFFLINE=1 ./verify_all.sh
+\end{verbatim}
+The script verifies file hygiene, SHA-256 inventory, and complete keyed doc/claim parity, runs all three Lean kernels (four checker invocations), compiles \texttt{A}, \texttt{SA}, \texttt{B}, \texttt{SB} with \texttt{-Werror} and fatal ASan/UBSan, reproduces this PDF twice byte-for-byte with Tectonic 0.17.0 and checks rendered text via PDFKit, executes the 312-case hostile tamper suite (+13 positive controls, including compiled \texttt{Ball256} regressions and unmodified 2D/3D \texttt{verify\_b} runs) twice (standard and \texttt{-O} modes), and runs full numerical replay on \texttt{A}, \texttt{SA}, \texttt{B}, and \texttt{SB} on 4 CPU threads with Peak RSS $< 1.5$ GiB (wall-clock $\approx 13$--$14$ minutes on an unloaded host). Detailed arithmetic specifications are given in \texttt{ARITHMETIC.md}, prior-art audits in \texttt{PRIOR\_ART.md}, and offline witness provenance in \texttt{SOURCE.md}.
+
+\sheet{10 \quad / \quad SOURCES}{References}
+{\footnotesize\sloppy
+\bib{1}{L. Chesnel and S. A. Nazarov. Spectrum of the Dirichlet Laplacian in a thin cubic lattice. \emph{ESAIM: Mathematical Modelling and Numerical Analysis} \textbf{57}(6), 3251--3273 (2023). \doi{10.1051/m2an/2023082}. (\href{https://arxiv.org/abs/2301.05930}{arXiv:2301.05930}).}
+\bib{2}{F. L. Bakharev and A. I. Nazarov. Existence of the discrete spectrum in the Fichera layers and crosses of arbitrary dimension. \emph{Journal of Functional Analysis} \textbf{281}(4), 109071 (2021). \doi{10.1016/j.jfa.2021.109071}. (\href{https://arxiv.org/abs/2006.12045}{arXiv:2006.12045}).}
+\bib{3}{F. L. Bakharev, S. G. Matveenko and S. A. Nazarov. The discrete spectrum of cross-shaped waveguides. \emph{St. Petersburg Mathematical Journal} \textbf{28}(2), 171--180 (2017). \doi{10.1090/spmj/1444}.}
+\bib{4}{F. L. Bakharev, S. G. Matveenko and S. A. Nazarov. Examples of Plentiful Discrete Spectra in Infinite Spatial Cruciform Quantum Waveguides. \emph{Zeitschrift f\"ur Analysis und ihre Anwendungen} \textbf{36}(3), 329--341 (2017). \doi{10.4171/zaa/1591}. (\href{https://arxiv.org/abs/1604.05564}{arXiv:1604.05564}).}
+\bib{5}{R. L. Schult, D. G. Ravenhall and H. W. Wyld. Quantum bound states in a classically unbound system of crossed wires. \emph{Physical Review B} \textbf{39}(8), 5476--5479 (1989). \doi{10.1103/PhysRevB.39.5476}.}
+\bib{6}{P. Exner, P. \v{S}eba and P. \v{S}\v{t}ov\'i\v{c}ek. On existence of a bound state in an L-shaped waveguide. \emph{Czechoslovak Journal of Physics} \textbf{39}(11), 1181--1191 (1989). \doi{10.1007/bf01605319}.}
+\bib{7}{P. Exner and H. Kova\v{r}\'ik. \emph{Quantum Waveguides}. Theoretical and Mathematical Physics, Springer (2015). \doi{10.1007/978-3-319-18576-7}.}
+\bib{8}{M. Dauge, Y. Lafranche and N. Raymond. Quantum waveguides with corners. \emph{ESAIM: Proceedings} \textbf{35}, 14--45 (2012). \doi{10.1051/proc/201235002}.}
+\bib{9}{X. Liu and S. Oishi. Verified Eigenvalue Evaluation for the Laplacian over Polygonal Domains of Arbitrary Shape. \emph{SIAM Journal on Numerical Analysis} \textbf{51}(3), 1634--1654 (2013). \doi{10.1137/120878446}.}
+\bib{10}{C. Carstensen and J. Gedicke. Guaranteed lower bounds for eigenvalues. \emph{Mathematics of Computation} \textbf{83}(290), 2605--2629 (2014). \doi{10.1090/s0025-5718-2014-02833-0}.}
+\bib{11}{X. Liu. A framework of verified eigenvalue bounds for self-adjoint differential operators. \emph{Applied Mathematics and Computation} \textbf{267}, 341--355 (2015). \doi{10.1016/j.amc.2015.03.048}.}
+\bib{12}{M. T. Nakao, M. Plum and Y. Watanabe. \emph{Numerical Verification Methods and Computer-Assisted Proofs for Partial Differential Equations}. Springer Series in Computational Mathematics, Springer (2019). \doi{10.1007/978-981-13-7669-6}.}
+\bib{13}{N. J. Lehmann. Optimale Eigenwerteinschlie\ss ungen. \emph{Numerische Mathematik} \textbf{5}(1), 246--272 (1963). \doi{10.1007/bf01385896}.}
+\bib{14}{F. Goerisch and H. Haunhorst. Eigenwertschranken f\"ur Eigenwertaufgaben mit partiellen Differentialgleichungen. \emph{ZAMM} \textbf{65}(3), 129--135 (1985). \doi{10.1002/zamm.19850650302}.}
+\bib{15}{T. Kato. On the Upper and Lower Bounds of Eigenvalues. \emph{Journal of the Physical Society of Japan} \textbf{4}(4--6), 334--339 (1949). \doi{10.1143/jpsj.4.334}.}
+\bib{16}{G. Temple. The theory of Rayleigh's principle as applied to continuous systems. \emph{Proceedings of the Royal Society of London. Series A} \textbf{119}(782), 276--293 (1928). \doi{10.1098/rspa.1928.0098}.}
+\bib{17}{L. E. Payne and H. F. Weinberger. An optimal Poincar\'e inequality for convex domains. \emph{Archive for Rational Mechanics and Analysis} \textbf{5}(1), 286--292 (1960). \doi{10.1007/bf00252910}.}
+\bib{18}{T. Apel and S. Nicaise. The finite element method with anisotropic mesh grading for elliptic problems in domains with corners and edges. \emph{Mathematical Methods in the Applied Sciences} \textbf{21}(6), 519--549 (1998). \doi{10.1002/(sici)1099-1476(199804)21:6<519::aid-mma962>3.0.co;2-r}.}
+\bib{19}{M. Crouzeix and P.-A. Raviart. Conforming and nonconforming finite element methods for solving the stationary Stokes equations I. \emph{RAIRO Math\'ematique} \textbf{7}(R3), 33--75 (1973). \doi{10.1051/m2an/197307r300331}.}
+\bib{20}{P. A. Raviart and J. M. Thomas. A mixed finite element method for 2-nd order elliptic problems. \emph{Lecture Notes in Mathematics} \textbf{606}, 292--315 (1977). \doi{10.1007/bfb0064470}.}
+\bib{21}{T. A. Davis. Algorithm 849: A Concise Sparse Cholesky Factorization Package. \emph{ACM Transactions on Mathematical Software} \textbf{31}(4), 587--591 (2005). \doi{10.1145/1114268.1114277}.}
+\bib{22}{F. Johansson. Arb: Efficient Arbitrary-Precision Midpoint-Radius Interval Arithmetic. \emph{IEEE Transactions on Computers} \textbf{66}(8), 1281--1292 (2017). \doi{10.1109/tc.2017.2690633}.}
+\bib{23}{L. N. Trefethen. Is Gauss Quadrature Better than Clenshaw--Curtis? \emph{SIAM Review} \textbf{50}(1), 67--87 (2008). \doi{10.1137/060659831}.}
+\bib{24}{X. Liu and M. Plum. A Two-Stage Finite Element Approach for High-precision Guaranteed Lower Eigenvalue Bounds. Preprint, 29 December 2025. (\href{https://arxiv.org/abs/2512.23182}{arXiv:2512.23182}).}
+\bib{25}{T. Vejchodsk\'y. Three methods for two-sided bounds of eigenvalues---A comparison. \emph{Numerical Methods for Partial Differential Equations} \textbf{34}(4), 1188--1208 (2018). \doi{10.1002/num.22251}. (\href{https://arxiv.org/abs/1602.08961}{arXiv:1602.08961}).}
+\bib{26}{M. Dauge, Y. Lafranche and T. Ourmi\`eres-Bonafos. Dirichlet Spectrum of the Fichera Layer. \emph{Integral Equations and Operator Theory} \textbf{90}(5), 60 (2018). \doi{10.1007/s00020-018-2486-y}.}
+\bib{27}{F. L. Bakharev, S. G. Matveenko and S. A. Nazarov. Spectra of three-dimensional cruciform and lattice quantum waveguides. \emph{Doklady Mathematics} \textbf{92}(1), 514--518 (2015). \doi{10.1134/S1064562415040274}.}
+}
+\end{document}

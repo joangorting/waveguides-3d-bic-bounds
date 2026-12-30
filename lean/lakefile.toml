@@ -1,0 +1,6 @@
+name = "waveguides"
+version = "1.0.0"
+defaultTargets = ["Waveguides"]
+
+[[lean_lib]]
+name = "Waveguides"

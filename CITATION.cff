@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "Please cite this software and the accompanying paper when using these enclosures."
+type: software
+title: "waveguides-3d-bic-bounds"
+version: "1.0.0"
+license: MIT
+authors:
+  - family-names: Houlberg
+    given-names: Anders
+    affiliation: "Ainders Math Lab, Copenhagen"
+    email: anders@ainders.dk
+    orcid: "https://orcid.org/0009-0001-5943-3957"
+abstract: >-
+  Two independent verifiers, three independent Lean 4.36.0 proof kernels (four checker invocations) and six frozen
+  binary witnesses accompany guaranteed two-sided eigenvalue enclosures and
+  exact reflection-sector eigenvalue counts below essential-spectrum thresholds
+  for the 2D and 3D unit-width crossed Dirichlet quantum waveguides. Anders
+  Houlberg is the sole author and research lead; AI tools assisted with
+  witness generation, mathematical analysis, implementation, testing and
+  drafting. The paper describes the exact verification scope.
+keywords:
+  - quantum waveguides
+  - bound states in the continuum
+  - eigenvalue enclosures
+  - computer-assisted proof
+  - Crouzeix-Raviart
+  - Raviart-Thomas
