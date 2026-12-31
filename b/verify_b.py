@@ -1,6 +1,6 @@
 """
 Verifier B — Completely independent 169-bit flint.arb + flint.acb verifier
-for waveguides-3d-bic-bounds v1.0.0.
+for waveguides-3d-bic-bounds v2.0.0.
 
 Independence from Verifier A (standalone C++20 FE_UPWARD):
   1. CR sector inertia: independently assembles exact-integer 2D/3D Kuhn CR
@@ -31,6 +31,16 @@ from flint import acb, arb, arb_mat
 flint.ctx.dps = 50  # 169-bit rigorous ball arithmetic (flint.ctx.prec == 169)
 
 ENC_CLAIM_KEYS = frozenset({"2d_a1", "2d_b2", "3d_a1g", "3d_t2g", "3d_a2u"})
+BIC_CLAIM_KEYS = frozenset({"2d_b2", "3d_t2g", "3d_a2u"})
+EXCL_REQUIRED = (
+    ("2d_b2_excl_pp", "2d_b2", "++"),
+    ("2d_b2_excl_mp", "2d_b2", "-+"),
+    ("3d_t2g_excl_ppp", "3d_t2g", "+++"),
+    ("3d_t2g_excl_mpp", "3d_t2g", "-++"),
+    ("3d_a2u_excl_ppp", "3d_a2u", "+++"),
+    ("3d_a2u_excl_mpp", "3d_a2u", "-++"),
+    ("3d_a2u_excl_pmm", "3d_a2u", "+--"),
+)
 
 
 def _arf_to_fraction(x):
@@ -78,8 +88,19 @@ def fmt_arb_ceil_sci(a, digits):
     return f"{q // scale}.{q % scale:0{digits}d}e{k:+03d}"
 
 
+def _parse_exact_nonneg_decimal_arb(tok):
+    if not tok or any(ch not in "0123456789." for ch in tok) or tok.count(".") > 1:
+        raise ValueError(f"Invalid non-negative decimal: {tok}")
+    if tok == ".":
+        raise ValueError(f"Invalid non-negative decimal: {tok}")
+    val = arb(tok)
+    if not (val >= arb(0)):
+        raise ValueError(f"Negative decimal: {tok}")
+    return val
+
+
 def load_claims(path):
-    cr_claims, enc_claims = {}, {}
+    cr_claims, enc_claims, excl_claims = {}, {}, {}
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
             s = line.strip()
@@ -89,7 +110,7 @@ def load_claims(path):
             if len(parts) < 2:
                 raise ValueError(f"Malformed claim row: {line}")
             kind, key = parts[0], parts[1]
-            if key in cr_claims or key in enc_claims:
+            if key in cr_claims or key in enc_claims or key in excl_claims:
                 raise ValueError(f"Duplicate claim key: {key}")
             if kind == "cr":
                 if len(parts) != 4:
@@ -110,9 +131,42 @@ def load_claims(path):
                 if not (lp < up and lr < ur):
                     raise ValueError(f"Invalid enclosure ordering: {line}")
                 enc_claims[key] = (lp, up, lr, ur)
+            elif kind == "excl":
+                if len(parts) != 8:
+                    raise ValueError(f"Malformed excl claim row: {line}")
+                target, sector, betas_s, tk_s, mu2_s, rq_s = parts[2:8]
+                if target not in BIC_CLAIM_KEYS:
+                    raise ValueError(f"Invalid excl target: {target}")
+                dim = 2 if target == "2d_b2" else 3
+                if len(sector) != dim or any(c not in "+-" for c in sector):
+                    raise ValueError(f"Invalid excl sector: {sector}")
+                beta_toks = betas_s.split(",")
+                tk_toks = tk_s.split(",")
+                if len(beta_toks) != dim or len(tk_toks) != dim:
+                    raise ValueError(f"Invalid excl arity: {line}")
+                betas = [_parse_exact_nonneg_decimal_arb(t) for t in beta_toks]
+                trial_k = []
+                for t in tk_toks:
+                    if not t.isdigit():
+                        raise ValueError(f"Invalid trial_k: {t}")
+                    kv = int(t)
+                    if kv <= 0:
+                        raise ValueError(f"Non-positive trial_k: {kv}")
+                    trial_k.append(kv)
+                mu2_lb = _parse_exact_nonneg_decimal_arb(mu2_s)
+                rq_ub = _parse_exact_nonneg_decimal_arb(rq_s)
+                excl_claims[key] = {
+                    "tag": key,
+                    "target_bic": target,
+                    "sector": sector,
+                    "betas": betas,
+                    "trial_k": trial_k,
+                    "mu2_lb_pi2": mu2_lb,
+                    "rq_ub_pi2": rq_ub,
+                }
             else:
                 raise ValueError(f"Unknown claim kind: {kind}")
-    return cr_claims, enc_claims
+    return cr_claims, enc_claims, excl_claims
 
 
 KUHN_TETS = np.array(
@@ -1656,6 +1710,151 @@ def verify_3d_enc_b(w, ref, n1d_arm=13, rho_ell_val=4.5):
     return lb_a, ub_a, div2_hi.sqrt(), sum_rem_a0
 
 
+
+def _arm_closed_threshold_pi2_b(sector, arm_j, lam_lo, lam_hi):
+    d = len(sector)
+    tr_axes = [l for l in range(d) if l != arm_j]
+
+    def eig1d(axis, m):
+        k = (2 * m - 1) if sector[axis] == "+" else (2 * m)
+        return k * k
+
+    best_closed = None
+    if d == 2:
+        for m1 in range(1, 9):
+            nu = eig1d(tr_axes[0], m1)
+            nu_a = arb(nu)
+            if nu_a > lam_hi:
+                if best_closed is None or nu < best_closed:
+                    best_closed = nu
+            elif not (nu_a < lam_lo):
+                raise ValueError(f"Transverse threshold {nu} intersects BIC enclosure")
+    elif d == 3:
+        for m1 in range(1, 9):
+            e1 = eig1d(tr_axes[0], m1)
+            for m2 in range(1, 9):
+                nu = e1 + eig1d(tr_axes[1], m2)
+                nu_a = arb(nu)
+                if nu_a > lam_hi:
+                    if best_closed is None or nu < best_closed:
+                        best_closed = nu
+                elif not (nu_a < lam_lo):
+                    raise ValueError(f"Transverse threshold {nu} intersects BIC enclosure")
+    else:
+        raise ValueError(f"Invalid dimension {d}")
+    if best_closed is None:
+        raise ValueError("Failed to find closed transverse threshold")
+    return best_closed
+
+
+def _robin_secular_b(parity, xi):
+    half_pi = arb.pi() / 2
+    if parity == "+":
+        return xi * (half_pi * xi).tan()
+    return -xi * (half_pi * xi).cot()
+
+
+def _robin_1d_eig_pi2_b(parity, beta, mode_idx):
+    if parity not in ("+", "-") or mode_idx not in (0, 1):
+        raise ValueError("Invalid Robin 1D specification")
+    if not (beta >= arb(0)):
+        raise ValueError("Negative Robin parameter")
+    b0 = (2 * mode_idx) if parity == "+" else (2 * mode_idx + 1)
+    if beta == arb(0):
+        return arb(b0 * b0)
+    lo = arb(b0) + arb("1e-20")
+    hi = arb(b0 + 1) - arb("1e-20")
+    for _ in range(120):
+        mid = arb((lo.mid() + hi.mid()) / 2)
+        val = _robin_secular_b(parity, mid)
+        if val < beta:
+            lo = mid
+        elif val > beta:
+            hi = mid
+        else:
+            break
+    if not (_robin_secular_b(parity, lo) <= beta):
+        raise ValueError(f"Robin lower secular check failed for parity={parity} mode={mode_idx}")
+    if not (_robin_secular_b(parity, hi) >= beta):
+        raise ValueError(f"Robin upper secular check failed for parity={parity} mode={mode_idx}")
+    return arb.union(lo, hi) ** 2
+
+
+def verify_all_excl_b(excl_claims, bic_bounds, cr_3d_mmm_lb1):
+    if len(excl_claims) != 7:
+        raise ValueError(f"Expected 7 excl claims, got {len(excl_claims)}")
+    if "3d_t2g" not in bic_bounds or not (cr_3d_mmm_lb1 > bic_bounds["3d_t2g"][1]):
+        raise RuntimeError("3d_mmm_lb1 does not exclude --- at 3d_t2g")
+    pi = arb.pi()
+    for tag, exp_target, exp_sector in EXCL_REQUIRED:
+        if tag not in excl_claims:
+            raise ValueError(f"Missing required excl claim {tag}")
+        ex = excl_claims[tag]
+        if ex["target_bic"] != exp_target or ex["sector"] != exp_sector:
+            raise ValueError(f"Excl target/sector mismatch on {tag}")
+        lam_lo, lam_hi = bic_bounds[exp_target]
+        sector = ex["sector"]
+        d = len(sector)
+        betas = ex["betas"]
+        trial_k = ex["trial_k"]
+
+        for j in range(d):
+            nu_cl = _arm_closed_threshold_pi2_b(sector, j, lam_lo, lam_hi)
+            if betas[j] > arb(0):
+                if not (betas[j] ** 2 < arb(nu_cl) - lam_hi):
+                    raise RuntimeError(f"EXCL_B {tag} arm {j} beta^2 >= nu_closed - lam_hi")
+
+        th1 = [_robin_1d_eig_pi2_b(sector[j], betas[j], 0) for j in range(d)]
+        th2 = [_robin_1d_eig_pi2_b(sector[j], betas[j], 1) for j in range(d)]
+        for j in range(d):
+            if not (th1[j] < th2[j]):
+                raise RuntimeError(f"EXCL_B {tag} 1D eigenvalue ordering failed")
+        mu1 = sum(th1[1:], th1[0])
+        mu2_cands = []
+        for r in range(d):
+            s_val = th2[r]
+            for j in range(d):
+                if j != r:
+                    s_val = s_val + th1[j]
+            mu2_cands.append(s_val)
+        mu2 = min(mu2_cands, key=lambda x: x.lower())
+        for cand in mu2_cands:
+            if cand.lower() < mu2.lower():
+                mu2 = cand
+        if not (mu2 >= ex["mu2_lb_pi2"] and ex["mu2_lb_pi2"] > lam_hi):
+            raise RuntimeError(f"EXCL_B {tag} mu2 lower bound check failed")
+
+        nonzero_faces = []
+        k_sum_sq = 0
+        for j in range(d):
+            kj = trial_k[j]
+            k_sum_sq += kj * kj
+            vanishes = (kj % 2 == 1) if sector[j] == "+" else (kj % 2 == 0)
+            if not vanishes:
+                nonzero_faces.append(j)
+        if len(nonzero_faces) > 1:
+            raise RuntimeError(f"EXCL_B {tag} trial nonzero on {len(nonzero_faces)} faces")
+        rq = arb(k_sum_sq)
+        if len(nonzero_faces) == 1:
+            jf = nonzero_faces[0]
+            nu_tr = k_sum_sq - trial_k[jf] * trial_k[jf]
+            if not (arb(nu_tr) < lam_lo):
+                raise RuntimeError(f"EXCL_B {tag} trial trace on face {jf} is not open")
+            if betas[jf] > arb(0):
+                rq = rq + (arb(4) * betas[jf]) / pi
+        if not (rq <= ex["rq_ub_pi2"] and ex["rq_ub_pi2"] < lam_lo):
+            raise RuntimeError(f"EXCL_B {tag} trial Rayleigh quotient check failed")
+
+        margin_mu2 = mu2 - lam_hi
+        print(
+            f"EXCL_B {tag:16s} target={exp_target:6s} sec={sector:3s} "
+            f"mu1_lo={fmt_arb_floor(mu1, 6)} mu2_lo={fmt_arb_floor(mu2, 6)} "
+            f"> {fmt_arb_ceil(lam_hi, 6)} (m={fmt_arb_floor(margin_mu2, 6)}) "
+            f"rq_hi={fmt_arb_ceil(rq, 6)} < {fmt_arb_floor(lam_lo, 6)}",
+            flush=True,
+        )
+
+
 def check_enc_claims_b(nm, lb_a, ub_a, enc_claims):
     cl_lp, cl_up, cl_lr, cl_ur = enc_claims[nm]
     pi2 = arb.pi() ** 2
@@ -1665,12 +1864,22 @@ def check_enc_claims_b(nm, lb_a, ub_a, enc_claims):
 
 def main():
     if len(sys.argv) < 4:
-        sys.exit("Usage: verify_b.py <witness_dir> <claims.tsv|--print-only> <ldl_b_bin> [only_enc_file]")
+        sys.exit("Usage: verify_b.py <witness_dir> <claims.tsv|--print-only> <ldl_b_bin> [only_enc_file|cr_only|excl_only]")
     wdir, claims_arg, ldl_bin = sys.argv[1], sys.argv[2], sys.argv[3]
     check_claims = claims_arg != "--print-only"
-    cr_claims, enc_claims = load_claims(claims_arg) if check_claims else ({}, {})
-    if check_claims and (len(cr_claims) != 12 or len(enc_claims) != 6):
-        raise ValueError(f"Unexpected claim counts: cr={len(cr_claims)}, enc={len(enc_claims)}")
+    cr_claims, enc_claims, excl_claims = load_claims(claims_arg) if check_claims else ({}, {}, {})
+    if check_claims and (len(cr_claims) != 12 or len(enc_claims) != 6 or len(excl_claims) != 7):
+        raise ValueError(
+            f"Unexpected claim counts: cr={len(cr_claims)}, enc={len(enc_claims)}, excl={len(excl_claims)}"
+        )
+
+    if len(sys.argv) == 5 and sys.argv[4] == "excl_only":
+        if not check_claims:
+            raise ValueError("excl_only requires a claims file")
+        bic_bounds = {k: (enc_claims[k][0], enc_claims[k][1]) for k in ("2d_b2", "3d_t2g", "3d_a2u")}
+        verify_all_excl_b(excl_claims, bic_bounds, cr_claims["3d_mmm_lb1"][1])
+        print("PASS_B excl_only (7/7 competing-sector exclusions verified in 169-bit flint.arb)")
+        return
 
     with tempfile.TemporaryDirectory(prefix="wg_b_") as tmp:
         cr_res = verify_all_cr_b(os.path.join(wdir, "cr_perm.bin"), ldl_bin, tmp)
@@ -1705,8 +1914,6 @@ def main():
             print(f"PASS_B single {nm} [{fmt_arb_floor(lb_a, 10)}, {fmt_arb_ceil(ub_a, 10)}]*pi^2")
             return
 
-        if check_claims and (len(cr_claims) != 12 or len(enc_claims) != 6):
-            raise ValueError(f"Unexpected claim counts: cr={len(cr_claims)}, enc={len(enc_claims)}")
         ref2 = build_ref_2d_exact_arb(4, 12)
         ref3 = build_ref_3d_exact_arb(4, 13)
         cases = [
@@ -1720,6 +1927,7 @@ def main():
         lb1_tag = ["2d_pp_lb1", "2d_mm_lb1", "3d_ppp_lb1", "3d_pmm_lb1", "3d_mmm_lb1"]
         pi2 = arb.pi() ** 2
         b2_bounds = None
+        bic_bounds = {}
         for idx, (nm, fn, dim) in enumerate(cases):
             w = load_enc_file(os.path.join(wdir, fn))
             if not (w["dim"] == dim and w["case_id"] == idx and w["rho_pi2"] == exp_rho[idx]):
@@ -1742,6 +1950,14 @@ def main():
             )
             if check_claims:
                 check_enc_claims_b(nm, lb_a, ub_a, enc_claims)
+                if nm in BIC_CLAIM_KEYS:
+                    cl_lp, cl_up = enc_claims[nm][0], enc_claims[nm][1]
+                    bic_bounds[nm] = (
+                        cl_lp if cl_lp.lower() < lb_a.lower() else lb_a,
+                        cl_up if cl_up.upper() > ub_a.upper() else ub_a,
+                    )
+            elif nm in BIC_CLAIM_KEYS:
+                bic_bounds[nm] = (lb_a, ub_a)
 
         lb_l, ub_l = b2_bounds[0] / arb(4), b2_bounds[1] / arb(4)
         rl_l, ru_l = lb_l * pi2, ub_l * pi2
@@ -1752,7 +1968,11 @@ def main():
         )
         if check_claims:
             check_enc_claims_b("2d_lbend", lb_l, ub_l, enc_claims)
-        print("PASS_B all 12 CR checks + 5 enclosures + L-bend verified in 169-bit flint.arb/acb")
+            mmm_lb = cr_res["3d_mmm_lb1"][1]
+            if cr_claims["3d_mmm_lb1"][1].lower() < mmm_lb.lower():
+                mmm_lb = cr_claims["3d_mmm_lb1"][1]
+            verify_all_excl_b(excl_claims, bic_bounds, mmm_lb)
+        print("PASS_B all 12 CR checks + 5 enclosures + L-bend + 7 competing-sector exclusions verified in 169-bit flint.arb/acb")
 
 
 if __name__ == "__main__":

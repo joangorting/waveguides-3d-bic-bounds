@@ -310,4 +310,173 @@ theorem cert_enclosures_3d :
   unfold encCheck
   decide +kernel
 
+-- ===========================================================================
+-- 6. Central-Core Open-Channel Annihilation, 2D-Subspace Exclusion & Full-Space Multiplicities
+-- ===========================================================================
+
+private theorem mul_nonpos_of_nonneg_of_nonpos {x y : Int} (hx : 0 ≤ x) (hy : y ≤ 0) :
+    x * y ≤ 0 := by
+  have hny : 0 ≤ -y := Int.neg_nonneg_of_nonpos hy
+  have hp : 0 ≤ x * (-y) := Int.mul_nonneg hx hny
+  rw [Int.mul_neg] at hp
+  have hle := Int.neg_le_neg hp
+  rw [Int.neg_neg, Int.neg_zero] at hle
+  exact hle
+
+private theorem mul_lt_mul_of_pos_right_int {x y z : Int} (hxy : x < y) (hz : 0 < z) :
+    x * z < y * z := by
+  have hdiff : 0 < y - x := Int.sub_pos_of_lt hxy
+  have hp : 0 < (y - x) * z := Int.mul_pos hdiff hz
+  rw [Int.sub_mul] at hp
+  exact Int.lt_of_sub_pos hp
+
+private theorem eq_zero_of_mul_neg_eq_zero {c d : Int} (hd : d < 0) (hmul : c * d = 0) : c = 0 := by
+  have hnd : 0 < -d := Int.neg_pos_of_neg hd
+  cases c with
+  | ofNat n =>
+    cases n with
+    | zero => rfl
+    | succ k =>
+      have hpos : 0 < (Int.ofNat (Nat.succ k)) * (-d) :=
+        Int.mul_pos (Int.ofNat_lt.mpr (Nat.succ_pos k)) hnd
+      rw [Int.mul_neg, hmul, Int.neg_zero] at hpos
+      exact False.elim (Int.lt_irrefl 0 hpos)
+  | negSucc k =>
+    have hposk : 0 < -(Int.negSucc k) := Int.ofNat_lt.mpr (Nat.succ_pos k)
+    have hneg : 0 < (-(Int.negSucc k)) * (-d) := Int.mul_pos hposk hnd
+    rw [Int.neg_mul_neg, hmul] at hneg
+    exact False.elim (Int.lt_irrefl 0 hneg)
+
+theorem core_2d_subspace_exclusion
+    (q_pp m_pp q_pu m_pu q_uu m_uu lam mu2 : Int)
+    (hphi : q_pp < lam * m_pp)
+    (hu : q_uu ≤ lam * m_uu)
+    (horth : q_pu = lam * m_pu)
+    (hsep : lam < mu2) :
+    (∀ c : Int, q_pu - lam * m_pu = c * (q_pp - lam * m_pp) → c = 0) ∧
+    (∀ a b : Int,
+      let q_w := a * a * q_pp + 2 * a * b * q_pu + b * b * q_uu
+      let m_w := a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu
+      q_w ≤ lam * m_w ∧ (0 < m_w → ¬ (mu2 * m_w ≤ q_w))) := by
+  constructor
+  · intro c hc
+    have hzero : q_pu - lam * m_pu = 0 := by
+      rw [horth, Int.sub_self]
+    rw [hzero] at hc
+    have hd_neg : q_pp - lam * m_pp < 0 := Int.sub_neg_of_lt hphi
+    exact eq_zero_of_mul_neg_eq_zero hd_neg hc.symm
+  · intro a b
+    dsimp only
+    have hq_exp :
+        (a * a * q_pp + 2 * a * b * q_pu + b * b * q_uu) -
+        lam * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) =
+        a * a * (q_pp - lam * m_pp) + b * b * (q_uu - lam * m_uu) := by
+      rw [Int.mul_add, Int.mul_add, horth]
+      have h1 : lam * (a * a * m_pp) = a * a * (lam * m_pp) := by
+        rw [← Int.mul_assoc, Int.mul_comm lam (a * a), Int.mul_assoc]
+      have h2 : lam * (2 * a * b * m_pu) = 2 * a * b * (lam * m_pu) := by
+        rw [← Int.mul_assoc, Int.mul_comm lam (2 * a * b), Int.mul_assoc]
+      have h3 : lam * (b * b * m_uu) = b * b * (lam * m_uu) := by
+        rw [← Int.mul_assoc, Int.mul_comm lam (b * b), Int.mul_assoc]
+      rw [h1, h2, h3, Int.mul_sub, Int.mul_sub]
+      generalize a * a * q_pp = A1
+      generalize 2 * a * b * (lam * m_pu) = B1
+      generalize b * b * q_uu = C1
+      generalize a * a * (lam * m_pp) = A2
+      generalize b * b * (lam * m_uu) = C2
+      simp only [Int.sub_eq_add_neg, Int.neg_add]
+      have hcancel :
+          A1 + B1 + C1 + (-A2 + -B1 + -C2) =
+          (A1 + -A2) + (C1 + -C2) + (B1 + -B1) := by
+        simp only [Int.add_assoc, Int.add_left_comm, Int.add_comm]
+      rw [hcancel, Int.add_right_neg, Int.add_zero]
+    have ha2 : 0 ≤ a * a := sq_nonneg a
+    have hb2 : 0 ≤ b * b := sq_nonneg b
+    have hd1 : q_pp - lam * m_pp ≤ 0 := Int.sub_nonpos_of_le (Int.le_of_lt hphi)
+    have hd2 : q_uu - lam * m_uu ≤ 0 := Int.sub_nonpos_of_le hu
+    have ht1 : a * a * (q_pp - lam * m_pp) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos ha2 hd1
+    have ht2 : b * b * (q_uu - lam * m_uu) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hb2 hd2
+    have hsum_np : a * a * (q_pp - lam * m_pp) + b * b * (q_uu - lam * m_uu) ≤ 0 := by
+      have h := Int.add_le_add ht1 ht2
+      rwa [Int.add_zero] at h
+    rw [← hq_exp] at hsum_np
+    have hq_le : a * a * q_pp + 2 * a * b * q_pu + b * b * q_uu ≤
+        lam * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) :=
+      Int.le_of_sub_nonpos hsum_np
+    refine ⟨hq_le, fun hm_pos hmu2 => ?_⟩
+    have hstrict : lam * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) <
+        mu2 * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) :=
+      mul_lt_mul_of_pos_right_int hsep hm_pos
+    have hbad : mu2 * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) <
+        mu2 * (a * a * m_pp + 2 * a * b * m_pu + b * b * m_uu) :=
+      Int.lt_of_le_of_lt (Int.le_trans hmu2 hq_le) hstrict
+    exact Int.lt_irrefl _ hbad
+
+def modeSqSum : List (Int × Int) → Int
+  | [] => 0
+  | (_, c) :: rest => c * c + modeSqSum rest
+
+def modeWeightedSum : List (Int × Int) → Int
+  | [] => 0
+  | (kap, c) :: rest => kap * (c * c) + modeWeightedSum rest
+
+def modesAdmissible (alpha : Int) : List (Int × Int) → Prop
+  | [] => True
+  | (kap, c) :: rest => (c = 0 ∨ alpha ≤ kap) ∧ modesAdmissible alpha rest
+
+theorem robin_arm_energy_lower_bound (alpha : Int) (modes : List (Int × Int))
+    (hadm : modesAdmissible alpha modes) :
+    alpha * modeSqSum modes ≤ modeWeightedSum modes := by
+  induction modes with
+  | nil =>
+    change alpha * 0 ≤ 0
+    rw [Int.mul_zero]
+    exact Int.le_refl 0
+  | cons hd tl ih =>
+    rcases hd with ⟨kap, c⟩
+    rcases hadm with ⟨hhd, htl⟩
+    change alpha * (c * c + modeSqSum tl) ≤ kap * (c * c) + modeWeightedSum tl
+    rw [Int.mul_add]
+    have htail : alpha * modeSqSum tl ≤ modeWeightedSum tl := ih htl
+    have hhead : alpha * (c * c) ≤ kap * (c * c) := by
+      cases hhd with
+      | inl hc0 =>
+        rw [hc0, Int.mul_zero, Int.mul_zero, Int.mul_zero]
+        exact Int.le_refl 0
+      | inr hkap =>
+        have hdiff : 0 ≤ kap - alpha := Int.sub_nonneg_of_le hkap
+        have hprod : 0 ≤ (kap - alpha) * (c * c) := Int.mul_nonneg hdiff (sq_nonneg c)
+        rw [Int.sub_mul] at hprod
+        exact Int.le_of_sub_nonneg hprod
+    exact Int.add_le_add hhead htail
+
+theorem full_space_multiplicity_accounting :
+    (1 + 2 + 1 = 4) ∧
+    (1 + 0 + 0 = 1) ∧
+    (0 + 0 + 1 = 1) ∧
+    (1 + 3 + 3 + 1 = 8) ∧
+    (1 + 0 + 0 + 0 = 1) ∧
+    (0 + 0 + 3 * 1 + 0 = 3) ∧
+    (0 + 0 + 0 + 1 = 1) := by
+  decide +kernel
+
+def exclCheck (rq_ub lam_lo lam_hi mu2_lb : Nat) : Prop :=
+  rq_ub < lam_lo ∧ lam_lo < lam_hi ∧ lam_hi < mu2_lb
+
+theorem cert_exclusions_full_space :
+    exclCheck 2000000000 3716481571 3716481718 4000000000 ∧
+    exclCheck 2000000000 3716481571 3716481718 5000000000 ∧
+    exclCheck 3000000 4575072 4575266 7395958 ∧
+    exclCheck 3000000 4575072 4575266 5000000 ∧
+    exclCheck 3000000 6861057 6861243 6892554 ∧
+    exclCheck 6000000 6861057 6861243 9256004 ∧
+    exclCheck 6000000 6861057 6861243 8839412 ∧
+    4575266 < 5833582 ∧
+    232 * 232 * 100 < 10000000 - 4575266 ∧
+    177 * 177 * 100 < 10000000 - 6861243 ∧
+    247 * 247 * 100 < 13000000 - 6861243 ∧
+    106 * 106 * 100 < 8000000 - 6861243 := by
+  unfold exclCheck
+  decide +kernel
+
 end Waveguides

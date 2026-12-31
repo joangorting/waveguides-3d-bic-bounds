@@ -27,3 +27,7 @@ No solver, mesh optimizer, fill-reducing ordering heuristic, or finite-element g
 
 - **`cr_perm.bin`:** Magic `WGCRPRM1` (8 bytes), `<ii` (`n_rec = 12`, `n_perm`), followed by `n_rec` record headers (`tag[16]`, `par[4]`, `<iiiiidd` = `dim, n, exp_neg, pid, N, target_pi2, tau_cert`), and `n_perm` permutation arrays (`<i` length `Np` + `int32[Np]`).
 - **`enc_*.bin`:** Magic `WG3DENC1` (8 bytes), `<10i` (`dim, case_id, p, n, m, nv, nt, ndof_cg, dim_rt, M_tail`), `<4d` (`L, mu, rho_pi2, lam_rough_pi2`), `M_tail` mode specs `<3i`, followed by `coords[nv, dim]` (`<f8`), `elems[nt, dim+1]` (`<i4`), `arm_id[nt]` (`<i1`), `u_fe[ndof_cg]` (`<f8`), `c_tail[M_tail]` (`<f8`), and `q_K[nt, dim_rt]` (`<f8`).
+
+## Exact Full-Space Multiplicity Exclusions (`data/claims.tsv`)
+
+The seven competing-sector central-core Robin exclusions (`excl` rows in `data/claims.tsv`) require **zero** additional finite-element witnesses: all six frozen `witness/*.bin` files remain bit-for-bit identical to v1.0.0, while both verifiers independently certify all closed-channel thresholds, 1D Robin secular bounds, and explicit negative-direction trials directly from the certified BIC enclosures and `3d_mmm_lb1`.

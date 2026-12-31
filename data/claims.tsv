@@ -1,4 +1,4 @@
-# waveguides-3d-bic-bounds v1.0.0 canonical certified claims
+# waveguides-3d-bic-bounds v2.0.0 canonical certified claims
 # All CR bounds are guaranteed lower bounds on lambda_{exp_neg+1} / pi^2 (uniform Kuhn CR, L=0.5)
 cr	2d_pp_cnt	1	1.256323
 cr	2d_mp_cnt	0	1.112100
@@ -19,3 +19,12 @@ enc	3d_a1g	1.2801789	1.2801833	12.634859	12.634903
 enc	3d_t2g	4.575072	4.575266	45.15415	45.15607
 enc	3d_a2u	6.861057	6.861243	67.71592	67.71776
 lbend	2d_lbend	0.929120392	0.929120430	9.1700507	9.1700511
+# Competing-sector central-core Robin exclusions proving exact full-space BIC multiplicities (1, 3, 1)
+# Columns: excl  tag  target_bic  sector  betas_csv  trial_k_csv  mu2_lb_pi2  rq_ub_pi2
+excl	2d_b2_excl_pp	2d_b2	++	0,0	1,1	4.000000	2.000000
+excl	2d_b2_excl_mp	2d_b2	-+	0,0	1,1	5.000000	2.000000
+excl	3d_t2g_excl_ppp	3d_t2g	+++	2.32,2.32,2.32	1,1,1	7.395958	3.000000
+excl	3d_t2g_excl_mpp	3d_t2g	-++	0,0,0	1,1,1	5.000000	3.000000
+excl	3d_a2u_excl_ppp	3d_a2u	+++	1.77,1.77,1.77	1,1,1	6.892554	3.000000
+excl	3d_a2u_excl_mpp	3d_a2u	-++	1.77,2.47,2.47	2,1,1	9.256004	6.000000
+excl	3d_a2u_excl_pmm	3d_a2u	+--	1.06,0,2.47	1,1,2	8.839412	6.000000

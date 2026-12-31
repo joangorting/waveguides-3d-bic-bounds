@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -496,7 +497,7 @@ def test_enc_verify_b(scratch, vb, work):
     pos_count = 0
     ref2 = vb.build_ref_2d_exact_arb(4, 12)
     ref3 = vb.build_ref_3d_exact_arb(4, 13)
-    cr_claims, enc_claims = vb.load_claims(str(ROOT / "data/claims.tsv"))
+    cr_claims, enc_claims, _excl_claims = vb.load_claims(str(ROOT / "data/claims.tsv"))
 
     # Positive controls for verify_b (unmodified 2D AND 3D witnesses, confirming mp.Pool pickling & claim containment!)
     w_pos2 = vb.load_enc_file(str(ROOT / "witness/enc_2d_a1.bin"))
@@ -717,12 +718,22 @@ def test_enc_a_sa_parallel(scratch, work):
         return sum(ex.map(run_job, jobs))
 
 
+def _make_writable_tree(root):
+    for p in [root, *root.rglob("*")]:
+        mode = p.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            os.chmod(p, 0o755)
+        elif stat.S_ISREG(mode):
+            os.chmod(p, 0o755 if p.suffix == ".sh" else 0o644)
+
+
 def test_guard_tampers(guard, work):
     """Live hostile tampers + positive controls against audit/guard.py."""
     count = 0
     pos_count = 0
     base = work / "rel_copy"
-    shutil.copytree(ROOT, base)
+    shutil.copytree(ROOT, base, ignore=lambda d, names: [".git"] if Path(d) == ROOT and ".git" in names else [])
+    _make_writable_tree(base)
     guard.inventory(base)
     pos_count += 1
 
@@ -735,9 +746,11 @@ def test_guard_tampers(guard, work):
             restore_fn()
         count += 1
 
-    # 1. Foreign file, mutated manifest, bad modes
+    # 1. Foreign file, symlink, mutated manifest, bad modes
     f_for = base / "stray.txt"
     must_fail_inv("foreign_file", lambda: f_for.write_text("hi\n"), lambda: f_for.unlink(), "foreign:stray.txt")
+    f_sym = base / "stray_link"
+    must_fail_inv("symlink_entry", lambda: os.symlink("README.md", f_sym), lambda: f_sym.unlink(), "special:stray_link")
     m_orig = (base / "MANIFEST.sha256").read_bytes()
     must_fail_inv("mutated_manifest", lambda: (base / "MANIFEST.sha256").write_bytes(m_orig.replace(b"a", b"b", 1)), lambda: (base / "MANIFEST.sha256").write_bytes(m_orig), "manifest")
     must_fail_inv("bad_mode_txt", lambda: os.chmod(base / "README.md", 0o755), lambda: os.chmod(base / "README.md", 0o644), "mode:README.md")
@@ -760,8 +773,8 @@ def test_guard_tampers(guard, work):
     with_text_mut("no_trailing_nl", "README.md", lambda b: b[:-1], "text:README.md")
     with_text_mut("cr_byte", "README.md", lambda b: b + b"\r\n", "text:README.md")
     with_text_mut("nul_byte", "README.md", lambda b: b + b"\x00\n", "text:README.md")
-    with_text_mut("users_path", "README.md", lambda b: b + b"/" + b"Users/foo\n", "text:README.md")
-    with_text_mut("leak_rc_token", "README.md", lambda b: b + b"R" + b"C2\n", "text:README.md")
+    with_text_mut("users_path", "README.md", lambda b: b + b"/".join((b"", b"Users", b"foo\n")), "text:README.md")
+    with_text_mut("ctrl_byte", "README.md", lambda b: b + b"\x07\n", "text:README.md")
     with_text_mut("py_assert", "b/verify_b.py", lambda b: b + b"\nassert True\n", "python-assert")
     with_text_mut("cpp_assert", "a/main.cpp", lambda b: b + b"\n// assert(1)\n", "cpp-assert")
     with_text_mut("dup_claim_row", "data/claims.tsv", lambda b: b"cr\t2d_pp_cnt\t0\t999.999999\n" + b, "dup-claim:2d_pp_cnt")
@@ -780,10 +793,15 @@ def test_guard_tampers(guard, work):
     with_text_mut("lean_missing_thm", "lean/Waveguides.lean", lambda b: b.replace(b"theorem oh_order_48", b"lemma oh_order_48"), "theorems")
     with_text_mut("lean_claim_drift", "lean/Waveguides.lean", lambda b: b.replace(b"659606362", b"659606361"), "lean-enc-link:2d_a1")
     with_text_mut("lean_cn_drift", "lean/Waveguides.lean", lambda b: b.replace(b"12634903 < 12900000", b"12634903 < 12900001"), "lean-cn-a1g")
+    with_text_mut("readme_excl_drift", "README.md", lambda b: b.replace(b"`>= 6.892554`", b"`>= 6.892555`"), "doc-excl-row:README.md:3d_a2u_excl_ppp")
+    with_text_mut("tex_excl_drift", "paper/main.tex", lambda b: b.replace(b"\\ge 8.839412", b"\\ge 8.839413"), "doc-excl-row:paper/main.tex:3d_a2u_excl_pmm")
+    with_text_mut("lean_excl_drift", "lean/Waveguides.lean", lambda b: b.replace(b"6892554", b"6892555"), "lean-excl-link:3d_a2u_excl_ppp")
+    with_text_mut("lean_t2g_mmm_drift", "lean/Waveguides.lean", lambda b: b.replace(b"4575266 < 5833582", b"4575266 < 5833583"), "lean-t2g-mmm")
 
     # 4. Lean pins checks
     lean_copy = work / "lean_pins"
     shutil.copytree(ROOT / "lean", lean_copy)
+    _make_writable_tree(lean_copy)
     guard.pins(lean_copy)
     pos_count += 1
     for lbl, fname, transform, msg_sub in [
@@ -838,28 +856,86 @@ def test_guard_tampers(guard, work):
     return count, pos_count
 
 
+
+def test_excl_tampers(scratch, work):
+    """Live hostile tampers + positive controls for the 7 competing-sector Robin exclusions."""
+    claims_raw = (ROOT / "data/claims.tsv").read_text()
+    edir = work / "excl_tampers"
+    edir.mkdir(exist_ok=True)
+    pos_count = 0
+
+    for lbl, cmd, marker in [
+        ("A:excl_pos", [str(scratch / "A"), str(ROOT / "witness"), str(ROOT / "data/claims.tsv"), "excl_only"], "PASS_A excl_only"),
+        ("SA:excl_pos", [str(scratch / "SA"), str(ROOT / "witness"), str(ROOT / "data/claims.tsv"), "excl_only"], "PASS_A excl_only"),
+        ("B:excl_pos", [sys.executable, "-B", str(ROOT / "b/verify_b.py"), str(ROOT / "witness"), str(ROOT / "data/claims.tsv"), str(scratch / "B"), "excl_only"], "PASS_B excl_only"),
+    ]:
+        r = run_cmd(cmd)
+        if r.returncode != 0 or marker.encode() not in r.stdout:
+            fail(f"{lbl} positive control failed (rc={r.returncode}): {r.stdout} {r.stderr}")
+        pos_count += 1
+
+    mutations = [
+        ("over_beta_a2u_ppp", claims_raw.replace("1.77,1.77,1.77", "1.78,1.78,1.78")),
+        ("over_beta_a2u_pmm", claims_raw.replace("1.06,0,2.47", "1.07,0,2.47")),
+        ("neg_beta", claims_raw.replace("2d_b2_excl_pp\t2d_b2\t++\t0,0", "2d_b2_excl_pp\t2d_b2\t++\t-0.1,0")),
+        ("inflated_mu2_a2u_ppp", claims_raw.replace("6.892554", "6.892600")),
+        ("mu2_below_lam_hi", claims_raw.replace("2d_b2_excl_pp\t2d_b2\t++\t0,0\t1,1\t4.000000", "2d_b2_excl_pp\t2d_b2\t++\t0,0\t1,1\t3.700000")),
+        ("deflated_rq", claims_raw.replace("9.256004\t6.000000", "9.256004\t5.999999")),
+        ("rq_above_lam_lo", claims_raw.replace("8.839412\t6.000000", "8.839412\t6.900000")),
+        ("trial_two_open_faces", claims_raw.replace("2d_b2_excl_mp\t2d_b2\t-+\t0,0\t1,1", "2d_b2_excl_mp\t2d_b2\t-+\t0,0\t1,2")),
+        ("trial_closed_channel_trace", claims_raw.replace("3d_a2u_excl_pmm\t3d_a2u\t+--\t1.06,0,2.47\t1,1,2", "3d_a2u_excl_pmm\t3d_a2u\t+--\t1.06,0,2.47\t3,1,2")),
+        ("missing_excl_row", "\n".join(ln for ln in claims_raw.splitlines() if not ln.startswith("excl\t3d_a2u_excl_pmm")) + "\n"),
+        ("bad_3d_mmm_lb1", claims_raw.replace("cr\t3d_mmm_lb1\t0\t5.833582", "cr\t3d_mmm_lb1\t0\t4.500000")),
+    ]
+    count = 0
+    for tag, mutated in mutations:
+        if mutated == claims_raw:
+            fail(f"excl tamper mutation {tag} was a no-op!")
+        cf = edir / f"claims_{tag}.tsv"
+        cf.write_text(mutated)
+        for eng, cmd in [
+            ("A", [str(scratch / "A"), str(ROOT / "witness"), str(cf), "excl_only"]),
+            ("SA", [str(scratch / "SA"), str(ROOT / "witness"), str(cf), "excl_only"]),
+            ("B", [sys.executable, "-B", str(ROOT / "b/verify_b.py"), str(ROOT / "witness"), str(cf), str(scratch / "B"), "excl_only"]),
+        ]:
+            expect_fail(cmd, f"{eng}:excl:{tag}")
+            count += 1
+    return count, pos_count
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit("Usage: python3 -B audit/tamper.py <build_scratch_dir>")
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--quick"):
+        sys.exit("Usage: python3 -B audit/tamper.py <build_scratch_dir> [--quick]")
     scratch = Path(sys.argv[1]).resolve()
+    quick = len(sys.argv) == 3 and sys.argv[2] == "--quick"
     vb = load_module("verify_b", ROOT / "b/verify_b.py")
     guard = load_module("guard", ROOT / "audit/guard.py")
 
     with tempfile.TemporaryDirectory(prefix="wg_tamper_") as td:
         work = Path(td)
         p0 = test_ball256_regressions(work)
+        c6, p6 = test_excl_tampers(scratch, work)
+        c5, p5 = test_guard_tampers(guard, work)
+        if quick:
+            neg_total = c5 + c6
+            pos_total = p0 + p5 + p6
+            print(
+                f"PASS tamper suite (--quick): {neg_total}/{neg_total} hostile tampers failed closed + "
+                f"{pos_total}/{pos_total} positive controls passed "
+                f"(guard={c5}, excl={c6}; pos=Ball256:{p0}+guard:{p5}+excl:{p6})"
+            )
+            return
         c1, p1 = test_ldl_b_direct(scratch, vb, work)
         c2 = test_cr_perm_a_sa(scratch, vb, work)
         c3, p3 = test_enc_verify_b(scratch, vb, work)
         c4 = test_enc_a_sa_parallel(scratch, work)
-        c5, p5 = test_guard_tampers(guard, work)
-        neg_total = c1 + c2 + c3 + c4 + c5
-        pos_total = p0 + p1 + p3 + p5
+        neg_total = c1 + c2 + c3 + c4 + c5 + c6
+        pos_total = p0 + p1 + p3 + p5 + p6
         print(
             f"PASS tamper suite: {neg_total}/{neg_total} hostile tampers failed closed + "
             f"{pos_total}/{pos_total} positive controls passed "
-            f"(B/SB={c1}, cr={c2}, verify_b={c3}, A/SA_enc={c4}, guard={c5}; "
-            f"pos=Ball256:{p0}+B/SB:{p1}+verify_b:{p3}+guard:{p5})"
+            f"(B/SB={c1}, cr={c2}, verify_b={c3}, A/SA_enc={c4}, guard={c5}, excl={c6}; "
+            f"pos=Ball256:{p0}+B/SB:{p1}+verify_b:{p3}+guard:{p5}+excl:{p6})"
         )
 
 
